@@ -135,6 +135,7 @@ textarea{min-height:90px}
   <div class="nl-header-actions">
     <select id="project-select" onchange="switchProject(this.value)" style="width:auto;padding:5px 10px;font-size:12px" title="Alternar entre projetos salvos"></select>
     <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="createNewProject()">+ Projeto</button>
+    <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="generateBible()" title="Consolidar tudo em um documento único">📖 Bíblia</button>
     <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="exportBackup()" title="Baixar todos os projetos em JSON">Exportar</button>
     <label class="nl-btn nl-btn-sec nl-btn-sm" style="cursor:pointer;margin:0" title="Restaurar backup JSON">Importar<input type="file" id="import-file" accept=".json" style="display:none" onchange="importBackup(event)"></label>
     <span id="save-indicator" style="font-size:11.5px;color:var(--text-tertiary)" title="Salvo neste navegador. Limpar os dados do site apaga tudo.">Salvo neste navegador</span>
@@ -203,6 +204,7 @@ textarea{min-height:90px}
               <button type="button" class="nl-sug" onclick="fillText('p-premissa','Uma arquivista descobre que as memórias da cidade estão sendo editadas toda madrugada — e ela é a próxima.')">Memórias editadas</button>
               <button type="button" class="nl-sug" onclick="fillText('p-premissa','Dois povos que se odeiam há séculos precisam compartilhar o último abrigo habitável após uma catástrofe.')">Inimigos no mesmo abrigo</button>
               <button type="button" class="nl-sug" onclick="fillText('p-premissa','Uma herdeira despreparada assume o controle de uma tecnologia capaz de criar qualquer objeto, mas descobre que tudo tem um custo oculto.')">Poder com custo oculto</button>
+              <button type="button" class="nl-sug" style="border-color:var(--accent);color:var(--accent)" onclick="runSocraticInterview()">💡 Não tenho ideia (Entrevista Socrática)</button>
             </div>
           </div>
         </div>
@@ -227,6 +229,7 @@ textarea{min-height:90px}
               <option value="Kishōtenketsu">Kishōtenketsu (4 Atos sem vilão)</option>
               <option value="Jornada do Herói">Jornada do Herói (Campbell)</option>
               <option value="Arco Trágico">Arco Trágico / de Queda</option>
+              <option value="MICE Quotient">MICE Quotient (Onde começa e termina)</option>
             </select>
             <div id="framework-info" class="nl-info-box"></div>
           </div>
@@ -500,8 +503,11 @@ textarea{min-height:90px}
           </select>
           <input type="password" id="byok-key" placeholder="Cole sua API Key aqui">
         </div>
-        <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
-        <span id="byok-status" style="font-size:11.5px;color:var(--text-secondary);margin-left:8px"></span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
+          <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="testBYOK()">Testar Chave</button>
+          <span id="byok-status" style="font-size:11.5px;color:var(--text-secondary)"></span>
+        </div>
       </div>
     </div>
   </aside>
@@ -1309,6 +1315,86 @@ async function callBYOK(){
     st.textContent = 'Pronto! (Também enviado para a Inbox de Sugestões)';
   }catch(err){
     st.textContent = 'Erro: ' + err.message;
+  }
+}
+
+FRAMEWORK_BEATS["MICE Quotient"] = "Milieu (entrada e saída de um lugar) · Idea (pergunta e resposta/descoberta) · Character (crise de identidade e mudança de papel) · Event (quebra da ordem e restauração de um novo normal).";
+FRAMEWORK_INFO["MICE Quotient"] = "<strong>Ideal para:</strong> Saber exatamente onde começar e terminar.<br><strong>Como funciona:</strong> Classifica o fio condutor em Lugar (Milieu), Pergunta (Idea), Crise Pessoal (Character) ou Evento (Event).";
+
+function runSocraticInterview(){
+  const genero = v('p-genero') || 'Ficção (a definir)';
+  const formato = v('p-formato');
+  setOutput(`Você é um **consultor criativo sênior** conduzindo uma **Entrevista Socrática** para ajudar o autor a descobrir a história do zero.
+
+**DADOS INICIAIS:**
+- **Gênero:** ${genero}
+- **Formato:** ${formato}
+
+**REGRAS DA ENTREVISTA:**
+1. Faça **apenas 3 perguntas curtas e provocativas por vez** (não despeje 10 perguntas).
+2. Comece perguntando sobre: (a) um personagem ou imagem que o autor tem na cabeça, (b) que tipo de sensação quer causar no leitor e (c) o que ele NÃO quer que aconteça na história.
+3. Aguarde as respostas para propor 3 premissas possíveis.`);
+}
+
+function generateBible(){
+  const projName = (projects[activeProjectId] && projects[activeProjectId].name) || 'Projeto Principal';
+  const genero = v('p-genero') || 'Não definido';
+  const formato = v('p-formato');
+  const framework = v('p-framework');
+  const abordagem = v('p-abordagem');
+  const premissa = v('p-premissa') || 'Não definida';
+  const mods = getChecked('wb', 9);
+  const inter = getChecked('pm', 9);
+  const ctx = v('p-contexto') || 'Nenhum resumo salvo ainda.';
+  const cena = v('ed-texto') || 'Nenhuma cena escrita ainda.';
+
+  setOutput(`# 📖 BÍBLIA DO PROJETO: ${projName}
+
+## 1. Visão Geral
+- **Gênero:** ${genero}
+- **Formato:** ${formato}
+- **Estrutura (Lente):** ${framework}
+- **Abordagem:** ${abordagem}
+
+## 2. Premissa
+${premissa}
+
+## 3. Regras do Mundo & Interações
+- **Dimensões Ativas:** ${mods.length ? mods.join(' · ') : 'Nenhuma'}
+- **Interação entre Povos/Espécies:** ${inter.length ? inter.join(' · ') : 'Nenhuma'}
+
+## 4. Contexto Acumulado & Decisões
+${ctx}
+
+## 5. Rascunho / Cena Atual
+${cena}`);
+}
+
+async function testBYOK(){
+  const provider = v('byok-provider');
+  const key = v('byok-key').trim();
+  const st = document.getElementById('byok-status');
+  if(!key){ alert('Cole sua API Key primeiro.'); return; }
+  st.textContent = 'Testando...';
+  try{
+    if(provider === 'gemini'){
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ contents: [{ parts: [{ text: 'Responda apenas: OK' }] }] })
+      });
+      if(!res.ok) throw new Error('Chave inválida ou sem cota');
+    } else {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${key}` },
+        body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'Responda apenas: OK' }], max_tokens: 5 })
+      });
+      if(!res.ok) throw new Error('Chave inválida ou sem cota');
+    }
+    st.textContent = '✓ Chave funcionando!';
+  }catch(err){
+    st.textContent = '✕ ' + err.message;
   }
 }
 
