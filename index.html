@@ -522,8 +522,10 @@ textarea{min-height:90px}
         <p class="nl-hint">Sua chave fica apenas neste navegador (nunca no repositório). Se não quiser usar API, copie e cole manualmente.</p>
         <div class="nl-row" style="margin-bottom:8px">
           <select id="byok-provider">
+            <option value="groq">Groq (Grátis · Llama 3.3 70B)</option>
+            <option value="openrouter">OpenRouter (Grátis · Modelos :free)</option>
+            <option value="mistral">Mistral AI (Free Tier)</option>
             <option value="gemini">Google Gemini (AI Studio)</option>
-            <option value="openai">OpenAI-compatível (Groq / OpenRouter)</option>
           </select>
           <input type="password" id="byok-key" placeholder="Cole sua API Key aqui">
         </div>
@@ -1304,6 +1306,12 @@ function rejectSuggestion(){
 }
 
 // --- BYOK (API GRATUITA OPCIONAL) ---
+function getProviderEndpoint(provider){
+  if(provider === 'openrouter') return { url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' };
+  if(provider === 'mistral') return { url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' };
+  return { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' };
+}
+
 async function callBYOK(){
   const provider = v('byok-provider');
   const key = v('byok-key').trim();
@@ -1325,13 +1333,14 @@ async function callBYOK(){
       if(!res.ok) throw new Error(data.error?.message || 'Erro na API Gemini');
       result = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } else {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const cfg = getProviderEndpoint(provider);
+      const res = await fetch(cfg.url, {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${key}` },
-        body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: [{ role: 'user', content: promptText }] })
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'user', content: promptText }] })
       });
       const data = await res.json();
-      if(!res.ok) throw new Error(data.error?.message || 'Erro na API');
+      if(!res.ok) throw new Error(data.error?.message || data.message || 'Erro na API');
       result = data.choices?.[0]?.message?.content || '';
     }
     const inbox = document.getElementById('ed-sugestao');
@@ -1408,14 +1417,17 @@ async function testBYOK(){
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({ contents: [{ parts: [{ text: 'Responda apenas: OK' }] }] })
       });
-      if(!res.ok) throw new Error('Chave inválida ou sem cota');
+      const data = await res.json();
+      if(!res.ok) throw new Error(data.error?.message || 'Erro na API Gemini');
     } else {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      const cfg = getProviderEndpoint(provider);
+      const res = await fetch(cfg.url, {
         method: 'POST',
         headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${key}` },
-        body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'Responda apenas: OK' }], max_tokens: 5 })
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'user', content: 'Responda apenas: OK' }], max_tokens: 5 })
       });
-      if(!res.ok) throw new Error('Chave inválida ou sem cota');
+      const data = await res.json();
+      if(!res.ok) throw new Error(data.error?.message || data.message || 'Erro na API');
     }
     st.textContent = '✓ Chave funcionando!';
   }catch(err){
