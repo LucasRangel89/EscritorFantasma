@@ -522,12 +522,15 @@ textarea{min-height:90px}
         <p class="nl-hint">Sua chave fica apenas neste navegador (nunca no repositório). Se não quiser usar API, copie e cole manualmente.</p>
         <div class="nl-row" style="margin-bottom:8px">
           <select id="byok-provider">
-            <option value="groq">Groq (Grátis · Llama 3.3 70B)</option>
+            <option value="groq">Groq (Grátis · Llama)</option>
             <option value="openrouter">OpenRouter (Grátis · Modelos :free)</option>
             <option value="mistral">Mistral AI (Free Tier)</option>
             <option value="gemini">Google Gemini (AI Studio)</option>
           </select>
           <input type="password" id="byok-key" placeholder="Cole sua API Key aqui">
+        </div>
+        <div class="nl-field" style="margin-bottom:8px">
+          <input type="text" id="byok-model" placeholder="Modelo (opcional — ex: llama-3.1-8b-instant, gemini-3.8-flash)">
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
@@ -1307,9 +1310,10 @@ function rejectSuggestion(){
 
 // --- BYOK (API GRATUITA OPCIONAL) ---
 function getProviderEndpoint(provider){
-  if(provider === 'openrouter') return { url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' };
-  if(provider === 'mistral') return { url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' };
-  return { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' };
+  const custom = v('byok-model').trim();
+  if(provider === 'openrouter') return { url: 'https://openrouter.ai/api/v1/chat/completions', model: custom || 'meta-llama/llama-3.3-70b-instruct:free' };
+  if(provider === 'mistral') return { url: 'https://api.mistral.ai/v1/chat/completions', model: custom || 'mistral-small-latest' };
+  return { url: 'https://api.groq.com/openai/v1/chat/completions', model: custom || 'llama-3.1-8b-instant' };
 }
 
 async function callBYOK(){
