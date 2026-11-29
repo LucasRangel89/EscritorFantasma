@@ -529,8 +529,9 @@ textarea{min-height:90px}
           </select>
           <input type="password" id="byok-key" placeholder="Cole sua API Key aqui">
         </div>
-        <div class="nl-field" style="margin-bottom:8px">
-          <input type="text" id="byok-model" placeholder="Modelo (opcional — ex: llama-3.1-8b-instant, gemini-3.8-flash)">
+        <div class="nl-field" style="margin-bottom:8px;display:flex;gap:8px">
+          <input type="text" id="byok-model" placeholder="Modelo (opcional — clique em Listar Modelos)">
+          <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="fetchAvailableModels()" style="flex-shrink:0">Listar Modelos</button>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
@@ -1500,6 +1501,36 @@ function renderCharacters(){
     div.appendChild(btn);
     list.appendChild(div);
   });
+}
+
+async function fetchAvailableModels(){
+  const provider = v('byok-provider');
+  const key = v('byok-key').trim();
+  const st = document.getElementById('byok-status');
+  if(!key){ alert('Cole sua API Key primeiro.'); return; }
+  st.textContent = 'Buscando modelos...';
+  try{
+    let models = [];
+    if(provider === 'gemini'){
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+      const data = await res.json();
+      if(!res.ok) throw new Error(data.error?.message || 'Erro ao listar modelos');
+      models = (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/',''));
+    } else {
+      const base = provider === 'openrouter' ? 'https://openrouter.ai/api/v1/models'
+                 : provider === 'mistral' ? 'https://api.mistral.ai/v1/models'
+                 : 'https://api.groq.com/openai/v1/models';
+      const res = await fetch(base, { headers: { 'Authorization': `Bearer ${key}` } });
+      const data = await res.json();
+      if(!res.ok) throw new Error(data.error?.message || data.message || 'Erro ao listar modelos');
+      models = (data.data || []).map(m => m.id);
+    }
+    if(!models.length) throw new Error('Nenhum modelo encontrado.');
+    document.getElementById('byok-model').value = models[0];
+    st.textContent = `✓ ${models.length} modelos encontrados (selecionado: ${models[0]}). Outros: ${models.slice(1,4).join(', ')}`;
+  }catch(err){
+    st.textContent = '✕ ' + err.message;
+  }
 }
 
 initProjects();
