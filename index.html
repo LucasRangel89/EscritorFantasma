@@ -366,9 +366,33 @@ textarea{min-height:90px}
         <div class="nl-field" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-secondary)">
           <label class="nl-label" for="ed-sugestao">Inbox de Sugestões (Cole aqui a resposta da IA ou gere via API)</label>
           <textarea id="ed-sugestao" style="min-height:110px" placeholder="A sugestão da IA entra aqui. Ela nunca sobrescreve seu texto sozinha."></textarea>
-          <div style="display:flex;gap:8px;margin-top:8px">
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
             <button type="button" class="nl-btn nl-btn-sm" onclick="acceptSuggestion()">✓ Aceitar (Adicionar ao texto)</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="toggleCompare()">⇄ Comparar</button>
             <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="rejectSuggestion()">✕ Descartar</button>
+          </div>
+          <div id="ed-compare" style="display:none;margin-top:10px;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="nl-info-box" style="margin-top:0"><strong>Final atual da cena:</strong><div id="cmp-orig" style="margin-top:4px;white-space:pre-wrap"></div></div>
+            <div class="nl-info-box" style="margin-top:0;border-left-color:var(--success)"><strong>Sugestão da IA:</strong><div id="cmp-sug" style="margin-top:4px;white-space:pre-wrap"></div></div>
+          </div>
+        </div>
+
+        <div class="nl-accordion">
+          <button type="button" class="nl-acc-head" onclick="toggleAcc('acc-chars')">
+            <span>Elenco / Fichas de Personagem (<span id="char-count">0</span>)</span>
+            <span id="acc-chars-icon">+</span>
+          </button>
+          <div id="acc-chars" class="nl-acc-body">
+            <div class="nl-row" style="margin-bottom:8px">
+              <input type="text" id="ch-nome" placeholder="Nome do personagem">
+              <input type="text" id="ch-desejo" placeholder="Desejo / Objetivo">
+            </div>
+            <div class="nl-row" style="margin-bottom:8px">
+              <input type="text" id="ch-medo" placeholder="Medo / Ferida">
+              <input type="text" id="ch-voz" placeholder="Voz / Jeito de falar">
+            </div>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="addCharacter()">+ Adicionar Personagem</button>
+            <div id="char-list" style="margin-top:10px;font-size:12px;color:var(--text-secondary)">Nenhum personagem cadastrado.</div>
           </div>
         </div>
 
@@ -503,9 +527,10 @@ textarea{min-height:90px}
           </select>
           <input type="password" id="byok-key" placeholder="Cole sua API Key aqui">
         </div>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
           <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="testBYOK()">Testar Chave</button>
+          <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="saveOutputToContextAndNext()" title="Salva a resposta acima no Contexto Acumulado e avança de fase">💾 Salvar Contexto &amp; Avançar</button>
           <span id="byok-status" style="font-size:11.5px;color:var(--text-secondary)"></span>
         </div>
       </div>
@@ -1398,7 +1423,71 @@ async function testBYOK(){
   }
 }
 
+function saveOutputToContextAndNext(){
+  const out = document.getElementById('nl-output').textContent.trim();
+  if(!out || out.startsWith('1. Preencha')){ alert('Gere ou receba uma resposta primeiro.'); return; }
+  const ctxEl = document.getElementById('p-contexto');
+  ctxEl.value = ctxEl.value.trim() ? ctxEl.value.trim() + '\n\n---\n' + out : out;
+  const nextPhase = Math.min(6, currentPhase + 1);
+  const pills = document.querySelectorAll('.nl-phase-pill');
+  if(pills[nextPhase - 1]) setPhase(nextPhase, pills[nextPhase - 1]);
+  saveState();
+  alert('Salvo no Contexto Acumulado! Avançamos para a Fase ' + nextPhase + '.');
+}
+
+function toggleCompare(){
+  const box = document.getElementById('ed-compare');
+  if(box.style.display === 'grid'){ box.style.display = 'none'; return; }
+  const orig = v('ed-texto').trim().split(/\n+/).slice(-2).join('\n\n') || '(Cena vazia)';
+  const sug = v('ed-sugestao').trim() || '(Sugestão vazia)';
+  document.getElementById('cmp-orig').textContent = orig;
+  document.getElementById('cmp-sug').textContent = sug;
+  box.style.display = 'grid';
+}
+
+function addCharacter(){
+  const nome = v('ch-nome').trim();
+  if(!nome){ alert('Informe o nome do personagem.'); return; }
+  const chars = projects[activeProjectId].characters || [];
+  chars.push({ nome, desejo: v('ch-desejo').trim(), medo: v('ch-medo').trim(), voz: v('ch-voz').trim() });
+  projects[activeProjectId].characters = chars;
+  localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  ['ch-nome','ch-desejo','ch-medo','ch-voz'].forEach(id => document.getElementById(id).value = '');
+  renderCharacters();
+}
+
+function removeCharacter(idx){
+  const chars = projects[activeProjectId].characters || [];
+  chars.splice(idx, 1);
+  projects[activeProjectId].characters = chars;
+  localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  renderCharacters();
+}
+
+function renderCharacters(){
+  const list = document.getElementById('char-list');
+  const cnt = document.getElementById('char-count');
+  if(!list || !cnt) return;
+  const chars = (projects[activeProjectId] && projects[activeProjectId].characters) || [];
+  cnt.textContent = chars.length;
+  if(!chars.length){ list.textContent = 'Nenhum personagem cadastrado.'; return; }
+  list.innerHTML = '';
+  chars.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-secondary)';
+    div.innerHTML = `<span><strong>${c.nome}</strong>${c.desejo ? ' · Desejo: ' + c.desejo : ''}${c.medo ? ' · Medo: ' + c.medo : ''}${c.voz ? ' · Voz: ' + c.voz : ''}</span>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nl-btn nl-btn-sec nl-btn-sm';
+    btn.textContent = 'Remover';
+    btn.onclick = () => removeCharacter(idx);
+    div.appendChild(btn);
+    list.appendChild(div);
+  });
+}
+
 initProjects();
+renderCharacters();
 </script>
 </body>
 </html>
