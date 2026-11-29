@@ -116,11 +116,11 @@ textarea{min-height:90px}
 .nl-btn-sm{padding:6px 12px;font-size:12px}
 
 /* Output */
-.nl-output-box{background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:var(--radius-md);padding:16px;display:flex;flex-direction:column;height:calc(100vh - 130px);min-height:500px;position:sticky;top:20px}
+.nl-output-box{background:var(--bg-secondary);border:1px solid var(--border-secondary);border-radius:var(--radius-md);padding:16px;display:flex;flex-direction:column;max-height:calc(100vh - 110px);min-height:460px;position:sticky;top:20px}
 .nl-output-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-secondary)}
 .nl-output-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary)}
 .nl-output-actions{display:flex;gap:8px}
-.nl-output-pre{flex:1;width:100%;background:var(--bg-primary);border:1px solid var(--border-secondary);border-radius:var(--radius-sm);padding:14px;color:var(--text-primary);font-family:var(--font-mono);font-size:12.5px;line-height:1.55;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
+.nl-output-pre{flex:1;min-height:200px;width:100%;background:var(--bg-primary);border:1px solid var(--border-secondary);border-radius:var(--radius-sm);padding:14px;color:var(--text-primary);font-family:var(--font-mono);font-size:12.5px;line-height:1.55;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
 .nl-status{font-size:11.5px;color:var(--success);margin-left:8px;opacity:0;transition:opacity .2s}
 .nl-status.show{opacity:1}
 </style>
@@ -489,9 +489,9 @@ textarea{min-height:90px}
     <div class="nl-accordion" style="margin-top:10px">
       <button type="button" class="nl-acc-head" onclick="toggleAcc('acc-byok')">
         <span>⚡ Conectar API Gratuita (Opcional — BYOK)</span>
-        <span id="acc-byok-icon">+</span>
+        <span id="acc-byok-icon">−</span>
       </button>
-      <div id="acc-byok" class="nl-acc-body">
+      <div id="acc-byok" class="nl-acc-body open">
         <p class="nl-hint">Sua chave fica apenas neste navegador (nunca no repositório). Se não quiser usar API, copie e cole manualmente.</p>
         <div class="nl-row" style="margin-bottom:8px">
           <select id="byok-provider">
