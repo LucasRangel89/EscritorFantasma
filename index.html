@@ -533,6 +533,11 @@ textarea{min-height:90px}
           <input type="text" id="byok-model" placeholder="Modelo (opcional — clique em Listar Modelos)">
           <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="fetchAvailableModels()" style="flex-shrink:0">Listar Modelos</button>
         </div>
+        <div style="margin-bottom:8px;font-size:11.5px;color:var(--text-secondary)">
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="byok-remember" onchange="saveBYOKPrefs()"> Lembrar chave e modelo neste navegador (não entra no backup JSON)
+          </label>
+        </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
           <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="testBYOK()">Testar Chave</button>
@@ -1533,8 +1538,34 @@ async function fetchAvailableModels(){
   }
 }
 
+function saveBYOKPrefs(){
+  const rem = chk('byok-remember');
+  if(!rem){ localStorage.removeItem('narrativa_lab_byok'); return; }
+  localStorage.setItem('narrativa_lab_byok', JSON.stringify({
+    provider: v('byok-provider'),
+    key: v('byok-key'),
+    model: v('byok-model')
+  }));
+}
+function loadBYOKPrefs(){
+  try{
+    const raw = localStorage.getItem('narrativa_lab_byok');
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(d.provider) document.getElementById('byok-provider').value = d.provider;
+    if(d.key) document.getElementById('byok-key').value = d.key;
+    if(d.model) document.getElementById('byok-model').value = d.model;
+    document.getElementById('byok-remember').checked = true;
+  }catch(e){}
+}
+['byok-provider','byok-key','byok-model'].forEach(id => {
+  const el = document.getElementById(id);
+  if(el) el.addEventListener('input', () => { if(chk('byok-remember')) saveBYOKPrefs(); });
+});
+
 initProjects();
 renderCharacters();
+loadBYOKPrefs();
 </script>
 </body>
 </html>
