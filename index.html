@@ -133,13 +133,18 @@ textarea{min-height:90px}
     <div class="nl-subtitle">Estúdio Guiado de Criação de Histórias</div>
   </div>
   <div class="nl-header-actions">
-    <span id="save-indicator" style="font-size:11.5px;color:var(--text-tertiary)">Salvo neste navegador</span>
-    <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="resetAll()">Novo Projeto</button>
+    <select id="project-select" onchange="switchProject(this.value)" style="width:auto;padding:5px 10px;font-size:12px" title="Alternar entre projetos salvos"></select>
+    <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="createNewProject()">+ Projeto</button>
+    <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="exportBackup()" title="Baixar todos os projetos em JSON">Exportar</button>
+    <label class="nl-btn nl-btn-sec nl-btn-sm" style="cursor:pointer;margin:0" title="Restaurar backup JSON">Importar<input type="file" id="import-file" accept=".json" style="display:none" onchange="importBackup(event)"></label>
+    <span id="save-indicator" style="font-size:11.5px;color:var(--text-tertiary)" title="Salvo neste navegador. Limpar os dados do site apaga tudo.">Salvo neste navegador</span>
+    <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="resetAll()">Limpar</button>
   </div>
 </header>
 
 <nav class="nl-tabs">
   <button class="nl-tab on" onclick="showPanel('guiado',this)">Estúdio Guiado (Passo a Passo)</button>
+  <button class="nl-tab" onclick="showPanel('editor',this)">Editor &amp; Parceiro</button>
   <button class="nl-tab" onclick="showPanel('criacao',this)">Criação Rápida</button>
   <button class="nl-tab" onclick="showPanel('diagnostico',this)">Diagnóstico de Cena</button>
   <button class="nl-tab" onclick="showPanel('analise',this)">Análise de Obra</button>
@@ -330,6 +335,52 @@ textarea{min-height:90px}
       </div>
     </div>
 
+    <!-- PAINEL EDITOR & PARCEIRO -->
+    <div id="panel-editor" class="nl-panel">
+      <div class="nl-card">
+        <div class="nl-card-title">Editor de Cena &amp; Parceiro de Escrita</div>
+        <div class="nl-card-sub">A IA sugere; você decide. Toda aceitação salva uma versão antes de alterar o texto.</div>
+
+        <div class="nl-field">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <label class="nl-label" for="ed-texto" style="margin-bottom:0">Sua Cena / Capítulo</label>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="saveVersionManual()">Salvar Versão</button>
+          </div>
+          <textarea id="ed-texto" style="min-height:200px" placeholder="Escreva ou cole sua cena aqui..."></textarea>
+        </div>
+
+        <div class="nl-field">
+          <span class="nl-label">Ações do Parceiro (gera prompt enxuto à direita)</span>
+          <div class="nl-preset-row">
+            <button type="button" class="nl-preset-btn" onclick="runPartnerAction('continuar')">Continuar cena</button>
+            <button type="button" class="nl-preset-btn" onclick="runPartnerAction('sombrio')">Reescrever mais sombrio</button>
+            <button type="button" class="nl-preset-btn" onclick="runPartnerAction('dialogo')">3 variações de diálogo</button>
+            <button type="button" class="nl-preset-btn" onclick="runPartnerAction('expandir')">Expandir com detalhes sensoriais</button>
+            <button type="button" class="nl-preset-btn" onclick="runPartnerAction('destravar')">Pergunta para destravar</button>
+          </div>
+        </div>
+
+        <div class="nl-field" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-secondary)">
+          <label class="nl-label" for="ed-sugestao">Inbox de Sugestões (Cole aqui a resposta da IA ou gere via API)</label>
+          <textarea id="ed-sugestao" style="min-height:110px" placeholder="A sugestão da IA entra aqui. Ela nunca sobrescreve seu texto sozinha."></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button type="button" class="nl-btn nl-btn-sm" onclick="acceptSuggestion()">✓ Aceitar (Adicionar ao texto)</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="rejectSuggestion()">✕ Descartar</button>
+          </div>
+        </div>
+
+        <div class="nl-accordion">
+          <button type="button" class="nl-acc-head" onclick="toggleAcc('acc-versions')">
+            <span>Histórico de Versões (<span id="version-count">0</span>)</span>
+            <span id="acc-versions-icon">+</span>
+          </button>
+          <div id="acc-versions" class="nl-acc-body">
+            <div id="version-list" style="font-size:12px;color:var(--text-secondary)">Nenhuma versão salva ainda.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- PAINEL 2: CRIAÇÃO RÁPIDA -->
     <div id="panel-criacao" class="nl-panel">
       <div class="nl-card">
@@ -433,6 +484,25 @@ textarea{min-height:90px}
     <div id="nl-token-bar" style="margin-top:8px;font-size:11.5px;color:var(--text-tertiary);display:flex;justify-content:space-between">
       <span>Tamanho: <strong id="nl-char-count">0</strong> caracteres (~<strong id="nl-token-count">0</strong> tokens)</span>
       <span id="nl-token-warn" style="color:var(--warning);display:none">Contexto longo — considere usar "Gerar Prompt de Resumo"</span>
+    </div>
+
+    <div class="nl-accordion" style="margin-top:10px">
+      <button type="button" class="nl-acc-head" onclick="toggleAcc('acc-byok')">
+        <span>⚡ Conectar API Gratuita (Opcional — BYOK)</span>
+        <span id="acc-byok-icon">+</span>
+      </button>
+      <div id="acc-byok" class="nl-acc-body">
+        <p class="nl-hint">Sua chave fica apenas neste navegador (nunca no repositório). Se não quiser usar API, copie e cole manualmente.</p>
+        <div class="nl-row" style="margin-bottom:8px">
+          <select id="byok-provider">
+            <option value="gemini">Google Gemini (AI Studio)</option>
+            <option value="openai">OpenAI-compatível (Groq / OpenRouter)</option>
+          </select>
+          <input type="password" id="byok-key" placeholder="Cole sua API Key aqui">
+        </div>
+        <button type="button" class="nl-btn nl-btn-sm" onclick="callBYOK()" id="byok-btn">⚡ Gerar Direto via API</button>
+        <span id="byok-status" style="font-size:11.5px;color:var(--text-secondary);margin-left:8px"></span>
+      </div>
     </div>
   </aside>
 </main>
@@ -1035,6 +1105,214 @@ if(_saved.__acc === true){
 _restoring = false;
 saveState();
 
+// --- MULTI-PROJETO & BACKUP JSON ---
+const PROJECTS_KEY = 'narrativa_lab_projects';
+const ACTIVE_PROJ_KEY = 'narrativa_lab_active_project';
+let projects = {};
+let activeProjectId = 'default';
+
+function initProjects(){
+  try{
+    projects = JSON.parse(localStorage.getItem(PROJECTS_KEY) || '{}');
+    activeProjectId = localStorage.getItem(ACTIVE_PROJ_KEY) || 'default';
+  }catch(e){ projects = {}; activeProjectId = 'default'; }
+  if(!projects[activeProjectId]){
+    projects[activeProjectId] = { name: 'Projeto Principal', state: JSON.parse(localStorage.getItem('narrativa_lab_state') || '{}'), versions: [] };
+  }
+  renderProjectSelect();
+  renderVersions();
+}
+
+function renderProjectSelect(){
+  const sel = document.getElementById('project-select');
+  if(!sel) return;
+  sel.innerHTML = '';
+  Object.keys(projects).forEach(id => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = projects[id].name || id;
+    if(id === activeProjectId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function switchProject(id){
+  if(!projects[id]) return;
+  projects[activeProjectId].state = JSON.parse(localStorage.getItem('narrativa_lab_state') || '{}');
+  activeProjectId = id;
+  localStorage.setItem(ACTIVE_PROJ_KEY, id);
+  localStorage.setItem('narrativa_lab_state', JSON.stringify(projects[id].state || {}));
+  localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  location.reload();
+}
+
+function createNewProject(){
+  const name = prompt('Nome do novo projeto:');
+  if(!name || !name.trim()) return;
+  projects[activeProjectId].state = JSON.parse(localStorage.getItem('narrativa_lab_state') || '{}');
+  const id = 'proj_' + Date.now();
+  projects[id] = { name: name.trim(), state: {}, versions: [] };
+  activeProjectId = id;
+  localStorage.setItem(ACTIVE_PROJ_KEY, id);
+  localStorage.setItem('narrativa_lab_state', '{}');
+  localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  location.reload();
+}
+
+function exportBackup(){
+  projects[activeProjectId].state = JSON.parse(localStorage.getItem('narrativa_lab_state') || '{}');
+  const payload = { exportedAt: new Date().toISOString(), activeProjectId, projects };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'narrativa_lab_backup.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importBackup(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const data = JSON.parse(e.target.result);
+      if(!data.projects) throw new Error('Formato inválido');
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(data.projects));
+      const nextId = data.activeProjectId && data.projects[data.activeProjectId] ? data.activeProjectId : Object.keys(data.projects)[0];
+      localStorage.setItem(ACTIVE_PROJ_KEY, nextId);
+      localStorage.setItem('narrativa_lab_state', JSON.stringify(data.projects[nextId].state || {}));
+      location.reload();
+    }catch(err){ alert('Erro ao importar backup: ' + err.message); }
+  };
+  reader.readAsText(file);
+}
+
+// --- EDITOR & PARCEIRO ---
+function runPartnerAction(action){
+  const texto = v('ed-texto');
+  const premissa = v('p-premissa') || 'Não definida';
+  const genero = v('p-genero') || 'Ficção';
+  const tail = texto.trim().split(/\n+/).slice(-2).join('\n\n') || '[Cena ainda vazia]';
+
+  const actions = {
+    continuar: 'Continue a cena exatamente de onde parou (2 a 3 parágrafos), mantendo o tom e sem explicar o mundo.',
+    sombrio: 'Reescreva o trecho abaixo em um tom mais sombrio, tenso e atmosférico.',
+    dialogo: 'Gere 3 variações de diálogo para o momento abaixo, com mais subtexto e menos exposição.',
+    expandir: 'Expanda o trecho abaixo adicionando detalhes sensoriais (som, cheiro, textura) sem perder o ritmo.',
+    destravar: 'Faça 3 perguntas cirúrgicas sobre o conflito ou desejo do personagem para destravar a continuação desta cena.'
+  };
+
+  setOutput(`Você é um **parceiro de escrita literária**.
+
+**CONTEXTO ENXUTO:**
+- **Gênero:** ${genero}
+- **Premissa:** ${premissa}
+
+**TRECHO ATUAL (ÚLTIMOS PARÁGRAFOS):**
+---
+${tail}
+---
+
+**AÇÃO SOLICITADA:**
+${actions[action] || actions.continuar}
+
+Entregue apenas a sugestão pronta para ser avaliada pelo autor.`);
+}
+
+function saveVersionManual(motivo){
+  const texto = v('ed-texto');
+  if(!texto.trim()) return;
+  const vers = projects[activeProjectId].versions || [];
+  vers.unshift({ date: new Date().toLocaleString('pt-BR'), motivo: motivo || 'Salvo manualmente', text: texto });
+  if(vers.length > 20) vers.pop();
+  projects[activeProjectId].versions = vers;
+  localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  renderVersions();
+}
+
+function renderVersions(){
+  const list = document.getElementById('version-list');
+  const cnt = document.getElementById('version-count');
+  if(!list || !cnt) return;
+  const vers = (projects[activeProjectId] && projects[activeProjectId].versions) || [];
+  cnt.textContent = vers.length;
+  if(!vers.length){ list.textContent = 'Nenhuma versão salva ainda.'; return; }
+  list.innerHTML = '';
+  vers.forEach((ver, idx) => {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-secondary)';
+    div.innerHTML = `<span><strong>${ver.date}</strong> · ${ver.motivo}</span>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nl-btn nl-btn-sec nl-btn-sm';
+    btn.textContent = 'Restaurar';
+    btn.onclick = () => {
+      document.getElementById('ed-texto').value = ver.text;
+      saveState();
+    };
+    div.appendChild(btn);
+    list.appendChild(div);
+  });
+}
+
+function acceptSuggestion(){
+  const sug = v('ed-sugestao').trim();
+  if(!sug){ alert('Cole ou gere uma sugestão primeiro.'); return; }
+  saveVersionManual('Antes de aceitar sugestão');
+  const ed = document.getElementById('ed-texto');
+  ed.value = ed.value.trim() ? ed.value.trim() + '\n\n' + sug : sug;
+  document.getElementById('ed-sugestao').value = '';
+  saveState();
+}
+
+function rejectSuggestion(){
+  document.getElementById('ed-sugestao').value = '';
+  saveState();
+}
+
+// --- BYOK (API GRATUITA OPCIONAL) ---
+async function callBYOK(){
+  const provider = v('byok-provider');
+  const key = v('byok-key').trim();
+  const promptText = document.getElementById('nl-output').textContent;
+  const st = document.getElementById('byok-status');
+  if(!key){ alert('Cole sua API Key primeiro.'); return; }
+  if(!promptText || promptText.startsWith('1. Preencha')){ alert('Gere um prompt primeiro.'); return; }
+
+  st.textContent = 'Gerando...';
+  try{
+    let result = '';
+    if(provider === 'gemini'){
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      });
+      const data = await res.json();
+      if(!res.ok) throw new Error(data.error?.message || 'Erro na API Gemini');
+      result = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${key}` },
+        body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: [{ role: 'user', content: promptText }] })
+      });
+      const data = await res.json();
+      if(!res.ok) throw new Error(data.error?.message || 'Erro na API');
+      result = data.choices?.[0]?.message?.content || '';
+    }
+    const inbox = document.getElementById('ed-sugestao');
+    if(inbox) inbox.value = result;
+    setOutput(result);
+    st.textContent = 'Pronto! (Também enviado para a Inbox de Sugestões)';
+  }catch(err){
+    st.textContent = 'Erro: ' + err.message;
+  }
+}
+
+initProjects();
 </script>
 </body>
 </html>
