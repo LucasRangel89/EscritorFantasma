@@ -207,6 +207,63 @@ textarea{min-height:90px}
               <button type="button" class="nl-sug" style="border-color:var(--accent);color:var(--accent)" onclick="runSocraticInterview()">💡 Não tenho ideia (Entrevista Socrática)</button>
             </div>
           </div>
+
+          <div class="nl-row">
+            <div class="nl-field">
+              <label class="nl-label" for="p-publico">Para quem é (Público)</label>
+              <input type="text" id="p-publico" placeholder="Ex: adulto, jovem, infantil 4–6...">
+              <div class="nl-suggestions">
+                <button type="button" class="nl-sug" onclick="fillText('p-publico','adulto')">adulto</button>
+                <button type="button" class="nl-sug" onclick="fillText('p-publico','jovem')">jovem</button>
+                <button type="button" class="nl-sug" onclick="fillText('p-publico','infantil 0–3')">infantil 0–3</button>
+                <button type="button" class="nl-sug" onclick="fillText('p-publico','infantil 4–6')">infantil 4–6</button>
+                <button type="button" class="nl-sug" onclick="fillText('p-publico','infantil 7–10')">infantil 7–10</button>
+              </div>
+            </div>
+            <div class="nl-field">
+              <label class="nl-label" for="p-tamanho">Tamanho aproximado</label>
+              <input type="text" id="p-tamanho" placeholder="Ex: conto curto, 80 mil palavras, 8 episódios...">
+            </div>
+          </div>
+
+          <div class="nl-accordion">
+            <button type="button" class="nl-acc-head" onclick="toggleAcc('acc-nucleo')">
+              <span>Núcleo da História (Opcional — Pergunta, Promessa, Mentira × Verdade, Desejo × Necessidade)</span>
+              <span id="acc-nucleo-icon">+</span>
+            </button>
+            <div id="acc-nucleo" class="nl-acc-body">
+              <div class="nl-row">
+                <div class="nl-field">
+                  <label class="nl-label" for="p-pergunta">Pergunta central</label>
+                  <input type="text" id="p-pergunta" placeholder="Ex: Ela conseguirá salvar a cidade sem perder a memória?">
+                </div>
+                <div class="nl-field">
+                  <label class="nl-label" for="p-promessa">Promessa ao leitor</label>
+                  <input type="text" id="p-promessa" placeholder="Ex: Tensão psicológica, descoberta, viagem...">
+                </div>
+              </div>
+              <div class="nl-row">
+                <div class="nl-field">
+                  <label class="nl-label" for="p-mentira">Mentira do protagonista</label>
+                  <input type="text" id="p-mentira" placeholder="Em que ele acredita errado no início?">
+                </div>
+                <div class="nl-field">
+                  <label class="nl-label" for="p-verdade">Verdade que a história testa</label>
+                  <input type="text" id="p-verdade" placeholder="O que ele precisa descobrir/provar?">
+                </div>
+              </div>
+              <div class="nl-row">
+                <div class="nl-field">
+                  <label class="nl-label" for="p-desejo">Desejo do protagonista</label>
+                  <input type="text" id="p-desejo" placeholder="O que ele quer externamente?">
+                </div>
+                <div class="nl-field">
+                  <label class="nl-label" for="p-necessidade">Necessidade do protagonista</label>
+                  <input type="text" id="p-necessidade" placeholder="Do que ele realmente precisa por dentro?">
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="nl-nav-btns">
           <span></span>
@@ -431,6 +488,18 @@ textarea{min-height:90px}
           <label class="nl-label" for="c-conflito">O que está em jogo (Stakes)?</label>
           <input type="text" id="c-conflito" placeholder="O que o protagonista perde se falhar?">
         </div>
+        <div class="nl-field">
+          <label class="nl-label" for="c-framework">Estrutura Narrativa</label>
+          <select id="c-framework">
+            <option value="Três Atos">Estrutura em Três Atos (Clássico)</option>
+            <option value="Save the Cat">Save the Cat (15 Pontos de Virada)</option>
+            <option value="Story Circle">Story Circle de Dan Harmon (8 Passos)</option>
+            <option value="Kishōtenketsu">Kishōtenketsu (4 Atos sem vilão)</option>
+            <option value="Jornada do Herói">Jornada do Herói (Campbell)</option>
+            <option value="Arco Trágico">Arco Trágico / de Queda</option>
+            <option value="MICE Quotient">MICE Quotient (Onde começa e termina)</option>
+          </select>
+        </div>
         <button type="button" class="nl-btn" onclick="runCriacao()">✨ Gerar Prompt Rápido</button>
       </div>
     </div>
@@ -455,6 +524,8 @@ textarea{min-height:90px}
             <div class="nl-check"><input type="checkbox" id="d2" checked><label for="d2">Voz e Ritmo</label></div>
             <div class="nl-check"><input type="checkbox" id="d3" checked><label for="d3">Diálogo</label></div>
             <div class="nl-check"><input type="checkbox" id="d4" checked><label for="d4">Objetivo &amp; Conflito da Cena</label></div>
+            <div class="nl-check"><input type="checkbox" id="d5" checked><label for="d5">Mudança de valor</label></div>
+            <div class="nl-check"><input type="checkbox" id="d6" checked><label for="d6">Função temática e causalidade (portanto/mas)</label></div>
           </div>
         </div>
         <button type="button" class="nl-btn" onclick="runDiag()">✨ Gerar Prompt de Diagnóstico</button>
@@ -683,7 +754,65 @@ const FRAMEWORK_BEATS = {
     escalada: "Defina a escalada de apostas: o que cada escolha errada tira do protagonista e dos outros.",
     regra: "A ruína deve ser consequência das escolhas e da falha do protagonista, sem fatalidade externa que o isente.",
     agencia: "Garanta que o protagonista tenha agência trágica: suas escolhas, guiadas pela falha, produzem a queda."
+  },
+  "MICE Quotient": {
+    nome: "MICE Quotient (tipos de promessa)",
+    beats: [
+      "Classifique cada fio da história: Lugar (entrar e sair de um lugar), Pergunta (perguntar e responder), Personagem (crise de identidade e mudança de papel) ou Evento (quebra da ordem e novo normal)",
+      "Diga onde cada fio abre e onde deve fechar",
+      "Feche os fios na ordem inversa da abertura"
+    ],
+    escalada: "Defina o que cada fio promete ao leitor e o custo de não cumprir",
+    regra: "Fio de Personagem fecha com mudança interna, nunca com evento externo; nenhum fio fica aberto sem previsão de fechamento",
+    agencia: "Garanta que o protagonista tenha agência (tome decisões, não apenas reaja)."
   }
+};
+
+const FRAMEWORK_INFO = {
+  "Três Atos": "<strong>Ideal para:</strong> A maioria das histórias (romances, filmes, séries).<br><strong>Como funciona:</strong> Começo (apresentação + incidente), Meio (confronto e complicações) e Fim (clímax + resolução).<br><strong>Cuidado:</strong> O ato do meio precisa de mini-estrutura própria: primeira metade o protagonista age sobre o mundo; segunda, o mundo age sobre ele.",
+  "Save the Cat": "<strong>Ideal para:</strong> Aventura, cinema e ritmo ágil.<br><strong>Como funciona:</strong> 15 pontos de virada bem marcados para manter a tensão e provar o tema no final.<br><strong>Cuidado:</strong> Use como régua de ritmo, não como forma de bolo: cada ponto de virada precisa ser justificado pela escolha do personagem, não cumprido por obrigação.",
+  "Story Circle": "<strong>Ideal para:</strong> Histórias focadas na transformação do personagem.<br><strong>Como funciona:</strong> 8 passos em círculo — sai da zona de conforto, enfrenta o caos, consegue o que queria, paga o preço e volta mudado.<br><strong>Cuidado:</strong> A mudança final precisa ser demonstrada em ação no cenário do passo 1 — declarada não vale.",
+  "Kishōtenketsu": "<strong>Ideal para:</strong> Contos contemplativos, mistérios cotidianos ou histórias sem vilão.<br><strong>Como funciona:</strong> 4 atos (Introdução, Desenvolvimento, Reviravolta inesperada e Conclusão) baseados em contraste, não em confronto.<br><strong>Cuidado:</strong> A virada (Ten) é revelação que muda o sentido do que veio antes, não surpresa qualquer; sem vilão obrigatório.",
+  "Jornada do Herói": "<strong>Ideal para:</strong> Fantasia épica, mitologia e grandes travessias.<br><strong>Como funciona:</strong> 12 estágios da saída do mundo comum até o retorno com o elixir.<br><strong>Cuidado:</strong> Use os estágios como mapa de referência, não como trilho: se a história resistir ao molde, a história vence. Não force triunfo final.",
+  "Arco Trágico": "<strong>Ideal para:</strong> Dramas densos e histórias de queda.<br><strong>Como funciona:</strong> Uma falha interna leva a escolhas cada vez piores até a ruína.<br><strong>Cuidado:</strong> A queda nasce das escolhas guiadas pela falha; sem fatalidade externa que isente o protagonista, e sem perder a empatia do leitor.",
+  "MICE Quotient": "<strong>Ideal para:</strong> Saber exatamente onde começar e terminar cada fio da história.<br><strong>Como funciona:</strong> Classifica os fios em Lugar, Pergunta, Personagem ou Evento e fecha na ordem inversa em que abriram.<br><strong>Cuidado:</strong> Classifique cada fio (Lugar, Pergunta, Personagem, Evento), diga onde abre e onde fecha, e feche na ordem inversa da abertura."
+};
+
+const FRAMEWORK_CARE = {
+  "Três Atos": "O ato do meio precisa de mini-estrutura própria: primeira metade o protagonista age sobre o mundo; segunda, o mundo age sobre ele.",
+  "Save the Cat": "Use como régua de ritmo, não como forma de bolo: cada ponto de virada precisa ser justificado pela escolha do personagem, não cumprido por obrigação.",
+  "Story Circle": "A mudança final precisa ser demonstrada em ação no cenário do passo 1 — declarada não vale.",
+  "Kishōtenketsu": "A virada (Ten) é revelação que muda o sentido do que veio antes, não surpresa qualquer; sem vilão obrigatório.",
+  "Jornada do Herói": "Use os estágios como mapa de referência, não como trilho: se a história resistir ao molde, a história vence. Não force triunfo final.",
+  "Arco Trágico": "A queda nasce das escolhas guiadas pela falha; sem fatalidade externa que isente o protagonista, e sem perder a empatia do leitor.",
+  "MICE Quotient": "Classifique cada fio (Lugar, Pergunta, Personagem, Evento), diga onde abre e onde fecha, e feche na ordem inversa da abertura."
+};
+
+const ABORDAGEM_INFO = {
+  "Top-Down (do Universo para a Cena)": "<strong>Macro → Micro:</strong> Primeiro você define as regras do mundo, política e escassez; depois cria os personagens e cenas que vivem ali.",
+  "Bottom-Up (da Cena/Personagem para o Universo)": "<strong>Micro → Macro:</strong> Você começa por uma cena, imagem ou personagem marcante e só inventa o resto do mundo conforme a história precisar."
+};
+
+const PHASE_DESC = {
+  1: "<strong>Fase 1 — Núcleo:</strong> Descobre a premissa, a pergunta central, a promessa ao leitor e a tensão interna do protagonista antes de montar estrutura.",
+  2: "<strong>Fase 2 — Universo:</strong> Constrói apenas as regras do mundo que obrigam conflitos, custos e decisões reais.",
+  3: "<strong>Fase 3 — Personagens:</strong> Aprofunda protagonista e suporte com desejo, necessidade, mentira interna, contradição e voz.",
+  4: "<strong>Fase 4 — Roteiro / Beats:</strong> Organiza os pontos de virada da estrutura escolhida com causalidade, plantas/colheitas e escalada de apostas.",
+  5: "<strong>Fase 5 — Escrever Cenas:</strong> Mapeia objetivo, obstáculo, resultado e mudança de valor de cada cena — e gera a prosa se escolhido.",
+  6: "<strong>Fase 6 — Revisão Fina:</strong> Audita o material com 4 testes (mapa de valor, MICE, causalidade e premissa) e reescreve só o que falhar."
+};
+
+const PHASE_INSTRUCTIONS = {
+  1: `**FASE 1 — DESCOBERTA DO NÚCLEO NARRATIVO**
+Descubra o motor da história antes de qualquer estrutura. Entregue: (1) a premissa em uma frase — quem quer o quê, contra o quê, em jogo o quê; (2) a pergunta dramática central, específica o bastante para ter resposta definitiva no final; (3) a promessa ao leitor (emocional, intelectual ou de viagem); (4) a mentira interna do protagonista e a verdade que a história vai testar; (5) desejo (o que ele quer) × necessidade (o que ele precisa); (6) o tipo de fio principal (MICE: Lugar, Pergunta, Personagem ou Evento) e o tipo de arco. Se algum campo já veio preenchido nos parâmetros, respeite-o e refine — não substitua sem avisar. Não monte estrutura ainda e não escreva cenas.`,
+  2: `**FASE 2 — ARQUITETURA DO UNIVERSO**
+Construa só o mundo que a história usa. Para cada módulo ativo, responda: que conflito, escolha ou custo esta regra obriga? Módulo que não obriga nada é enfeite — corte ou ligue ao conflito. Defina custo e limite de qualquer poder, magia ou tecnologia (o que ela consome, o que ela não faz). Mostre quem produz, quem acumula e por que as pessoas obedecem. Nada de enciclopédia: cada regra do mundo precisa aparecer ligada a uma cena ou decisão possível.`,
+  3: `**FASE 3 — PROTAGONISTA, ELENCO MÍNIMO E TESTE DE RESISTÊNCIA**
+Para o protagonista e cada personagem relevante: desejo, necessidade, mentira interna, medo/ferida, fantasia de si mesmo, contradição (duas qualidades em tensão) e voz (jeito de falar). Personagens de suporte são espelhos do tema: cada um representa uma resposta diferente à pergunta central — nunca cópias do protagonista. Diga o tipo de arco de cada um (transformação, plano, queda, desilusão, trauma) e o que ele faz sob pressão (ação, não discurso).`,
+  5: `**FASE 5 — ESCRITA (MAPA DE CENAS E PROSA)**
+Antes da prosa, o mapa: para cada cena, objetivo de quem vive a cena, obstáculo com vontade própria, resultado ('sim, mas…' ou 'não, e ainda por cima…' — empate é o resultado mais fraco), mudança de valor (o que estava num polo e termina no outro) e função temática. Na prosa: diálogo com subtexto (o que não é dito carrega o peso), mundo mostrado em ação (nada de explicação parada), contraste tonal deliberado. Respeite o nível de saída escolhido.`,
+  6: `**FASE 6 — REVISÃO E DIAGNÓSTICO FINO**
+Audite com os quatro testes: (1) Mapa de valor — cena a cena, onde cada eixo começa e termina; aponte trechos achatados. (2) Checklist MICE — todo fio aberto foi fechado, na ordem certa? (3) Causalidade — troque 'e depois' por 'portanto/mas'; onde não funciona, aponte. (4) Teste de premissa — a pergunta central foi respondida com ação, não com discurso? Reescreva apenas os trechos problemáticos, mostrando antes/depois. Nunca reescreva a obra inteira.`
 };
 
 function frameworkAgency(framework){
@@ -729,7 +858,9 @@ Organize a história usando **${fw.nome}**. Mapeie, nesta ordem:
 ${fw.beats.map((b,i)=>`${i+1}. ${b}`).join('\n')}
 
 ${fw.escalada}
-${fw.regra}`;
+${fw.regra}
+
+Para cada ponto de virada, diga a escolha do protagonista que o causa (causalidade 'portanto/mas', nunca 'e depois'), o que muda de valor e qual fio (MICE) abre ou fecha ali. Plante pelo menos dois elementos que só serão colhidos no final. As apostas devem escalar em tipo (físicas → relacionais → de identidade), não só em tamanho.`;
   } else {
     base = PHASE_INSTRUCTIONS[phase];
   }
@@ -880,12 +1011,18 @@ function runSummarizeContext(){
   setOutput(`Você é um **editor de desenvolvimento** especialista em síntese narrativa.
 
 **TAREFA:**
-Resuma o material abaixo em **no máximo 250 palavras**, em tópicos diretos, preservando APENAS:
-1. Decisões fechadas (regras do mundo, nomes, limitações).
-2. Conflito central e o que está em jogo.
-3. Arco ou estado atual dos personagens.
+Resuma o material na ficha abaixo, sem inventar o que não estiver nele (campo sem informação = 'a definir'):
+- **Pergunta central:** …
+- **Promessa ao leitor:** …
+- **Tema (mentira × verdade):** …
+- **Protagonista (desejo/necessidade/medo):** …
+- **Decisões fechadas do mundo (regras, custos, limites):** …
+- **Fios abertos (MICE) e onde devem fechar:** …
+- **Plantas a colher (elementos semeados):** …
+- **Proibições (o que esta história não é / não pode acontecer):** …
+- **Última cena ou ponto onde parou:** …
 
-Corte adjetivos, explicações longas e exemplos. O resultado será colado como contexto da próxima fase.
+Corte adjetivos e exemplos. Esta ficha será o contexto da próxima fase.
 
 **MATERIAL PARA RESUMIR:**
 ---
@@ -922,6 +1059,35 @@ const PHASE_ROLES = {
   6: "Editor Cirúrgico e Crítico Literário (especialista em cortes, voz narrativa, consistência e polimento final)"
 };
 
+function buildNucleoBlock(){
+  const items = [];
+  const pub = v('p-publico').trim();
+  const tam = v('p-tamanho').trim();
+  const perg = v('p-pergunta').trim();
+  const prom = v('p-promessa').trim();
+  const ment = v('p-mentira').trim();
+  const verd = v('p-verdade').trim();
+  const des = v('p-desejo').trim();
+  const nec = v('p-necessidade').trim();
+  if(pub) items.push(`- **Para quem é:** ${pub}`);
+  if(tam) items.push(`- **Tamanho aproximado:** ${tam}`);
+  items.push(`- **Pergunta central:** ${perg || 'a definir na Fase 1'}`);
+  if(prom) items.push(`- **Promessa ao leitor:** ${prom}`);
+  if(ment) items.push(`- **Mentira do protagonista:** ${ment}`);
+  if(verd) items.push(`- **Verdade que a história testa:** ${verd}`);
+  if(des) items.push(`- **Desejo do protagonista:** ${des}`);
+  if(nec) items.push(`- **Necessidade do protagonista:** ${nec}`);
+  return `\n**NÚCLEO DA HISTÓRIA**\n${items.join('\n')}\n`;
+}
+
+function getInfantilRule(){
+  const pub = v('p-publico').toLowerCase();
+  if(!pub.includes('infantil')) return '';
+  return `\n**Regras infantis:** frases curtas e vocabulário da idade; conflito do tamanho da criança (nada de apostas adultas); repetição com variação é bem-vinda; o tema aparece no que o personagem faz, nunca em lição falada no final; final seguro e caloroso, sem apagar o custo da escolha.\n`;
+}
+
+const SELF_CHECK_BLOCK = `\n**Antes de entregar, confira em silêncio e corrija se falhar:** a pergunta central avançou? Algum fio foi aberto sem previsão de fechamento? Alguma virada aconteceu por coincidência em vez de escolha? O tema apareceu em ação, não em discurso? Se algo não couber nesta fase, liste em 'Fica para a próxima fase' em vez de forçar.`;
+
 function runPipeline(){
   const genero = v('p-genero') || 'Ficção Especulativa';
   const formato = v('p-formato');
@@ -933,6 +1099,7 @@ function runPipeline(){
   const inter = getChecked('pm', 9);
   const ctx = v('p-contexto');
   const role = PHASE_ROLES[currentPhase] || PHASE_ROLES[1];
+  const care = FRAMEWORK_CARE[framework] ? `\n- **Cuidado da estrutura (${framework}):** ${FRAMEWORK_CARE[framework]}` : '';
 
   const prompt = `Você é um **${role}**.
 
@@ -943,7 +1110,7 @@ function runPipeline(){
 - **Framework Estrutural:** ${framework}
 - **Nível de Saída:** ${saida}
 - **Módulos de Worldbuilding Ativos:** ${mods.length ? mods.join(' · ') : 'Nenhum específico'}
-${inter.length ? `- **Parâmetros de Interação (Povos/Espécies):** ${inter.join(' · ')}\n` : ''}
+${inter.length ? `- **Parâmetros de Interação (Povos/Espécies):** ${inter.join(' · ')}\n` : ''}${buildNucleoBlock()}${getInfantilRule()}
 ${buildDefinitions(mods, inter, currentPhase)}**PREMISSA / IDEIA CENTRAL**
 ${premissa}
 ${ctx ? `\n**CONTEXTO ACUMULADO (FASES ANTERIORES)**\n${ctx}\n` : ''}
@@ -953,8 +1120,9 @@ ${buildPhaseInstructions(currentPhase, framework, saida)}
 
 **REGRAS DE QUALIDADE:**
 - Evite *info dump* (não explique o mundo sem necessidade dramática).
-- ${frameworkAgency(framework)}
-- Entregue a resposta de forma clara, prática e pronta para ser usada na próxima fase.`;
+- ${frameworkAgency(framework)}${care}
+- Entregue a resposta de forma clara, prática e pronta para ser usada na próxima fase.
+${SELF_CHECK_BLOCK}`;
 
   setOutput(prompt);
 }
@@ -964,6 +1132,8 @@ function runCriacao(){
   const tom = v('c-tom') || 'Equilibrado';
   const protag = v('c-protag') || 'A definir';
   const conflito = v('c-conflito') || 'A definir';
+  const fwName = v('c-framework') || 'Três Atos';
+  const fw = FRAMEWORK_BEATS[fwName] || FRAMEWORK_BEATS['Três Atos'];
 
   setOutput(`Você é o Narrativa.LAB no Modo Criação Rápida.
 
@@ -972,11 +1142,14 @@ function runCriacao(){
 - **Tom / Atmosfera:** ${tom}
 - **Protagonista:** ${protag}
 - **O que está em jogo (Stakes):** ${conflito}
-
+- **Estrutura Escolhida:** ${fw.nome}
+${buildNucleoBlock()}${getInfantilRule()}
 **TAREFA:**
-1. Estruture um roteiro claro (Início, Incidente Incitante, Escalada, Ponto Médio, Crise, Clímax e Resolução).
-2. Descreva o arco interno do protagonista (o que ele quer vs. do que ele realmente precisa).
-3. Escreva a **cena de abertura** completa (sem info dump, começando em ação ou tensão).`);
+1. Estruture o roteiro seguindo os pontos de virada de **${fw.nome}**:
+${fw.beats.map((b,i)=>`   ${i+1}. ${b}`).join('\n')}
+2. Descreva o arco interno do protagonista (desejo vs. necessidade).
+3. Escreva a **cena de abertura** completa (sem info dump, começando em ação ou tensão).
+${SELF_CHECK_BLOCK}`);
 }
 
 function runAnalise(){
@@ -988,8 +1161,10 @@ ${obra}
 
 **ANALISE:**
 1. Qual é a pergunta dramática central e o motor do conflito?
-2. Qual framework estrutural melhor descreve esta obra (Três Atos, Save the Cat, Story Circle, Kishōtenketsu)? Mapeie os pontos principais.
-3. Quais são os pontos fortes e as possíveis fragilidades estruturais?`);
+2. Qual framework estrutural melhor descreve esta obra (Três Atos, Save the Cat, Story Circle, Kishōtenketsu, Jornada do Herói, Arco Trágico, MICE Quotient)? Mapeie os pontos principais.
+3. **Fios MICE:** Qual o tipo MICE de cada fio (Lugar, Pergunta, Personagem, Evento), onde abre e onde fecha?
+4. **Curva emocional da obra:** onde a tensão/emoção sobe, onde desce e onde achata?
+5. Quais são os pontos fortes e as possíveis fragilidades estruturais?`);
 }
 
 function analyzeTextLocal(texto){
@@ -1008,7 +1183,15 @@ function runDiag(){
   const texto = v('d-texto');
   if(!texto){ alert('Cole um trecho de texto para diagnosticar.'); return; }
   const ctx = v('d-ctx');
-  const focos = ['Armadilhas narrativas','Voz e ritmo','Diálogo','Estrutura da cena'].filter((_,i)=>chk('d'+(i+1)));
+  const focusDefs = [
+    { id: 'd1', name: 'Armadilhas narrativas', detail: '**ARMADILHAS** (Info dump, Protagonista reativo, Diálogo expositivo, Tema pregado)' },
+    { id: 'd2', name: 'Voz e ritmo', detail: '**VOZ E RITMO** (avalie também o uso de advérbios em -mente e verbos-filtro)' },
+    { id: 'd3', name: 'Diálogo', detail: '**DIÁLOGO** (subtexto, vozes distintas, conflito)' },
+    { id: 'd4', name: 'Estrutura da cena', detail: '**ESTRUTURA DA CENA** (Objetivo, Obstáculo, Resultado)' },
+    { id: 'd5', name: 'Mudança de valor', detail: '**MUDANÇA DE VALOR** (onde a cena começa e em que polo termina)' },
+    { id: 'd6', name: 'Função temática e causalidade (portanto/mas)', detail: '**FUNÇÃO TEMÁTICA E CAUSALIDADE** (troque "e depois" por "portanto/mas" e veja se a cena serve ao tema)' }
+  ];
+  const activeFocos = focusDefs.filter(f => chk(f.id));
   const m = analyzeTextLocal(texto);
 
   const box = document.getElementById('diag-metrics');
@@ -1019,9 +1202,12 @@ function runDiag(){
     Advérbios em <em>-mente</em>: <strong>${m.mente}</strong> · Verbos-filtro: <strong>${m.filters}</strong> · Diálogo: <strong>${m.dialogPct}%</strong> das linhas`;
   }
 
+  let stepNum = 2;
+  const focusLines = activeFocos.map(f => `${stepNum++}. ${f.detail}`).join('\n');
+
   setOutput(`Você é o Narrativa.LAB no Modo Diagnóstico — editor especializado em análise cirúrgica de texto narrativo. Cite a frase exata para cada problema.
 
-${ctx ? '**CONTEXTO:** ' + ctx + '\n' : ''}**FOCOS:** ${focos.join(' · ')}
+${ctx ? '**CONTEXTO:** ' + ctx + '\n' : ''}**FOCOS:** ${activeFocos.map(f=>f.name).join(' · ')}
 **MÉTRICAS AUTOMÁTICAS DO TRECHO:** ${m.wordCount} palavras · ${m.sentenceCount} frases (média ${m.avgWords} pal./frase) · ${m.mente} advérbios em "-mente" · ${m.filters} verbos-filtro · ${m.dialogPct}% linhas de diálogo.
 
 **TRECHO:**
@@ -1031,7 +1217,7 @@ ${texto}
 
 **ESTRUTURA DA RESPOSTA:**
 1. **O QUE FUNCIONA** (com citação)
-${focos.includes('Armadilhas narrativas') ? '2. **ARMADILHAS** (Info dump, Protagonista reativo, Diálogo expositivo, Tema pregado)\n' : ''}${focos.includes('Voz e ritmo') ? '3. **VOZ E RITMO** (avalie também o uso de advérbios em -mente e verbos-filtro)\n' : ''}${focos.includes('Diálogo') ? '4. **DIÁLOGO**\n' : ''}${focos.includes('Estrutura da cena') ? '5. **ESTRUTURA DA CENA** (Objetivo, Obstáculo, Resultado)\n' : ''}6. **REESCRITA SUGERIDA** (Antes e Depois do maior problema)`);
+${focusLines ? focusLines + '\n' : ''}${stepNum}. **REESCRITA SUGERIDA** (Antes e Depois do maior problema)`);
 }
 
 function runDNA(){
@@ -1236,7 +1422,12 @@ function runPartnerAction(action){
   const texto = v('ed-texto');
   const premissa = v('p-premissa') || 'Não definida';
   const genero = v('p-genero') || 'Ficção';
+  const framework = v('p-framework');
   const tail = texto.trim().split(/\n+/).slice(-2).join('\n\n') || '[Cena ainda vazia]';
+  const chars = (projects[activeProjectId] && projects[activeProjectId].characters) || [];
+  const charsBlock = chars.length
+    ? `\n**PERSONAGENS NA CENA:**\n${chars.map(c => `- **${c.nome}:** Desejo: ${c.desejo || 'a definir'} | Medo/Ferida: ${c.medo || 'a definir'} | Voz: ${c.voz || 'a definir'}`).join('\n')}\n`
+    : '';
 
   const actions = {
     continuar: 'Continue a cena exatamente de onde parou (2 a 3 parágrafos), mantendo o tom e sem explicar o mundo.',
@@ -1250,8 +1441,9 @@ function runPartnerAction(action){
 
 **CONTEXTO ENXUTO:**
 - **Gênero:** ${genero}
+- **Estrutura:** ${framework}
 - **Premissa:** ${premissa}
-
+${buildNucleoBlock()}${getInfantilRule()}${charsBlock}
 **TRECHO ATUAL (ÚLTIMOS PARÁGRAFOS):**
 ---
 ${tail}
@@ -1361,9 +1553,6 @@ async function callBYOK(){
     st.textContent = 'Erro: ' + err.message;
   }
 }
-
-FRAMEWORK_BEATS["MICE Quotient"] = "Milieu (entrada e saída de um lugar) · Idea (pergunta e resposta/descoberta) · Character (crise de identidade e mudança de papel) · Event (quebra da ordem e restauração de um novo normal).";
-FRAMEWORK_INFO["MICE Quotient"] = "<strong>Ideal para:</strong> Saber exatamente onde começar e terminar.<br><strong>Como funciona:</strong> Classifica o fio condutor em Lugar (Milieu), Pergunta (Idea), Crise Pessoal (Character) ou Evento (Event).";
 
 function runSocraticInterview(){
   const genero = v('p-genero') || 'Ficção (a definir)';
