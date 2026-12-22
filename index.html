@@ -489,7 +489,7 @@ textarea{min-height:90px}
           <input type="text" id="c-conflito" placeholder="O que o protagonista perde se falhar?">
         </div>
         <div class="nl-field">
-          <label class="nl-label" for="c-framework">Estrutura Narrativa</label>
+          <label class="nl-label" for="c-framework">Estrutura Narrativa (específica da Criação Rápida)</label>
           <select id="c-framework">
             <option value="Três Atos">Estrutura em Três Atos (Clássico)</option>
             <option value="Save the Cat">Save the Cat (15 Pontos de Virada)</option>
@@ -991,7 +991,11 @@ function getChecked(prefix, count){
 }
 
 function setOutput(text){
-  document.getElementById('nl-output').textContent = text;
+  const outEl = document.getElementById('nl-output');
+  outEl.textContent = text;
+  outEl.scrollTop = 0;
+  const st = document.getElementById('copy-status');
+  if(st) st.classList.remove('show');
   const chars = text.length;
   const tokens = Math.ceil(chars / 4);
   const cc = document.getElementById('nl-char-count');
@@ -1113,7 +1117,7 @@ function runPipeline(){
 ${inter.length ? `- **Parâmetros de Interação (Povos/Espécies):** ${inter.join(' · ')}\n` : ''}${buildNucleoBlock()}${getInfantilRule()}
 ${buildDefinitions(mods, inter, currentPhase)}**PREMISSA / IDEIA CENTRAL**
 ${premissa}
-${ctx ? `\n**CONTEXTO ACUMULADO (FASES ANTERIORES)**\n${ctx}\n` : ''}
+${buildCharactersBlock('PERSONAGENS')}${ctx ? `\n**CONTEXTO ACUMULADO (FASES ANTERIORES)**\n${ctx}\n` : ''}
 ---
 
 ${buildPhaseInstructions(currentPhase, framework, saida)}
@@ -1635,15 +1639,20 @@ async function testBYOK(){
 }
 
 function saveOutputToContextAndNext(){
-  const out = document.getElementById('nl-output').textContent.trim();
-  if(!out || out.startsWith('1. Preencha')){ alert('Gere ou receba uma resposta primeiro.'); return; }
+  const inboxEl = document.getElementById('ed-sugestao');
+  const inboxText = (inboxEl ? inboxEl.value : '').trim();
+  if(!inboxText){
+    alert('A Inbox de Sugestões / Resposta da IA está vazia. Cole a resposta da IA lá antes de salvar.');
+    return;
+  }
   const ctxEl = document.getElementById('p-contexto');
-  ctxEl.value = ctxEl.value.trim() ? ctxEl.value.trim() + '\n\n---\n' + out : out;
+  ctxEl.value = ctxEl.value.trim() ? ctxEl.value.trim() + '\n\n---\n' + inboxText : inboxText;
+  inboxEl.value = '';
   const nextPhase = Math.min(6, currentPhase + 1);
   const pills = document.querySelectorAll('.nl-phase-pill');
   if(pills[nextPhase - 1]) setPhase(nextPhase, pills[nextPhase - 1]);
   saveState();
-  alert('Salvo no Contexto Acumulado! Avançamos para a Fase ' + nextPhase + '.');
+  alert('Contexto salvo e fase avançada para a Fase ' + nextPhase + '!');
 }
 
 function toggleCompare(){
@@ -1749,6 +1758,16 @@ function loadBYOKPrefs(){
 }
 ['byok-provider','byok-key','byok-model'].forEach(id => {
   const el = document.getElementById(id);
+  if(el) el.addEventListener('input', () => { if(chk('byok-remember')) saveBYOKPrefs(); });
+});
+
+initProjects();
+renderCharacters();
+loadBYOKPrefs();
+</script>
+</body>
+</html>
+t el = document.getElementById(id);
   if(el) el.addEventListener('input', () => { if(chk('byok-remember')) saveBYOKPrefs(); });
 });
 
