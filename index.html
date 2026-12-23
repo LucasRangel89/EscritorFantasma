@@ -146,6 +146,7 @@ textarea{min-height:90px}
 <nav class="nl-tabs">
   <button class="nl-tab on" onclick="showPanel('guiado',this)">Estúdio Guiado (Passo a Passo)</button>
   <button class="nl-tab" onclick="showPanel('roteiro',this)">📋 Roteiro</button>
+  <button class="nl-tab" onclick="showPanel('storyboard',this)">🎬 Storyboard</button>
   <button class="nl-tab" onclick="showPanel('editor',this)">Editor &amp; Parceiro</button>
   <button class="nl-tab" onclick="showPanel('criacao',this)">Criação Rápida</button>
   <button class="nl-tab" onclick="showPanel('diagnostico',this)">Diagnóstico de Cena</button>
@@ -410,6 +411,7 @@ textarea{min-height:90px}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="nl-btn nl-btn-sm" onclick="buildRoteiro('guiado')">🔄 Atualizar do Estúdio</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="openStoryboardFrom('roteiro')">🎬 Gerar Storyboard do Roteiro</button>
             <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="copyRoteiro()">Copiar Roteiro</button>
             <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="downloadRoteiro()">Baixar .md</button>
           </div>
@@ -418,6 +420,27 @@ textarea{min-height:90px}
         <div id="roteiro-index" class="nl-info-box" style="display:none;margin-bottom:16px"></div>
         <div id="roteiro-scenes" style="display:flex;flex-direction:column;gap:12px">
           <div style="color:var(--text-secondary);font-size:13px">Clique em <strong>📋 Gerar Roteiro</strong> no Estúdio Guiado ou na Criação Rápida (ou em <strong>Atualizar do Estúdio</strong> acima) para montar o esqueleto de cenas.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAINEL STORYBOARD -->
+    <div id="panel-storyboard" class="nl-panel">
+      <div class="nl-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div>
+            <div class="nl-card-title">Storyboard (Direção Visual &amp; Prompts de Quadro)</div>
+            <div class="nl-card-sub" style="margin-bottom:0">Um cartão visual por cena do roteiro, com enquadramento, luz/cor, regra &amp; quebra e prompt de imagem pronto.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="nl-btn nl-btn-sm" onclick="buildStoryboard()">🔄 Gerar Storyboard do Roteiro</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="copyStoryboard()">Copiar Storyboard</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="downloadStoryboard()">Baixar .md</button>
+          </div>
+        </div>
+        <div id="storyboard-index" class="nl-info-box" style="display:none;margin-bottom:16px"></div>
+        <div id="storyboard-cards" style="display:flex;flex-direction:column;gap:12px">
+          <div style="color:var(--text-secondary);font-size:13px">Nenhum roteiro gerado ainda. Vá ao <strong>Estúdio Guiado</strong> ou à <strong>Criação Rápida</strong>, clique em <strong>📋 Gerar Roteiro</strong> e depois em <strong>🎬 Gerar Storyboard do Roteiro</strong>.</div>
         </div>
       </div>
     </div>
@@ -1904,6 +1927,7 @@ function generateScenePrompt(idx){
   const framework = v('p-framework') || 'Três Atos';
   const ctx = v('p-contexto').trim();
 
+  // Monta prompt da cena, exibe na caixa e copia
   setOutput(`Você é um **romancista e diretor de cena**. Escreva a **Cena ${s.num} — ${s.titulo}** completa.
 
 **CONTEXTO DA HISTÓRIA:**
@@ -1921,6 +1945,7 @@ ${buildNucleoBlock()}${getInfantilRule()}${buildCharactersBlock('PERSONAGENS')}$
 - Mostre o mundo em ação (zero *info dump*).
 - Diálogos com subtexto (o que não é dito carrega o peso).
 - Termine a cena entregando a virada acima.`);
+  copyOutput();
 }
 
 function copyRoteiro(){
@@ -1935,6 +1960,119 @@ function downloadRoteiro(){
   const a = document.createElement('a');
   a.href = url;
   a.download = 'roteiro_narrativa.md';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+let currentStoryboardFrames = [];
+let currentStoryboardMd = '';
+
+function openStoryboardFrom(source){
+  if(source === 'criacao' || !currentRoteiroScenes.length){
+    buildRoteiro(source === 'criacao' ? 'criacao' : 'guiado');
+  }
+  const tab = document.querySelector(".nl-tab[onclick*=\"'storyboard'\"]");
+  if(tab) showPanel('storyboard', tab);
+  buildStoryboard();
+}
+
+function buildStoryboard(){
+  const cardsEl = document.getElementById('storyboard-cards');
+  const indexEl = document.getElementById('storyboard-index');
+  if(!currentRoteiroScenes.length){
+    indexEl.style.display = 'none';
+    cardsEl.innerHTML = '<div style="color:var(--text-secondary);font-size:13px">Nenhum roteiro gerado ainda. Vá ao <strong>Estúdio Guiado</strong> ou à <strong>Criação Rápida</strong>, clique em <strong>📋 Gerar Roteiro</strong> e depois em <strong>🎬 Gerar Storyboard do Roteiro</strong>.</div>';
+    return;
+  }
+
+  const genero = v('p-genero') || 'Ficção';
+  const chars = (projects[activeProjectId] && projects[activeProjectId].characters) || [];
+  const charNames = chars.length ? chars.map(c => `${c.nome} (${c.medo || c.desejo || 'protagonista'})`).join(', ') : 'protagonista';
+
+  const planos = ['Plano geral (estabelece espaço)', 'Plano médio (ação e relação)', 'Close-up (tensão emocional)', 'Plano detalhe / subjetivo'];
+  const angulos = ['Nível dos olhos (empatia)', 'Contra-plongée (ameaça/poder)', 'Plongée (vulnerabilidade)', 'Câmera holandesa (desequilíbrio)'];
+  const luzes = ['Luz natural fria de manhã, sombras suaves', 'Luz dura lateral (chiaroscuro), alto contraste', 'Hora dourada / âmbar quente em tensão com sombras azuis', 'Luz artificial fria / néon com reflexos escuros'];
+  const regras = [
+    'Regra dos terços; distorção: sujeito espremido na borda para sugerir pressão',
+    'Simetria central; distorção: um elemento fora do eixo quebrando a ordem',
+    'Profundidade de campo rasa; distorção: foco no objeto de perigo, rosto desfocado',
+    'Moldura dentro da moldura (portas/janelas); distorção: espaço negativo opressivo'
+  ];
+
+  currentStoryboardFrames = currentRoteiroScenes.map((s, idx) => {
+    const plano = planos[idx % planos.length];
+    const angulo = angulos[idx % angulos.length];
+    const luz = luzes[idx % luzes.length];
+    const regra = regras[idx % regras.length];
+    const descVisual = `${charNames} em cena de ${s.funcao.toLowerCase()}: ${s.objetivo}.`;
+    const enquadramento = `${plano}; ângulo ${angulo}; primeiro plano: expressão/objeto de conflito; fora de quadro: a ameaça ou consequência da virada.`;
+    const imgPrompt = `Cinematic storyboard frame, ${genero}, ${descVisual} Framing: ${enquadramento}. Lighting & color: ${luz}. Visual composition: ${regra}. High detail, film still, no text.`;
+    return {
+      num: s.num,
+      titulo: s.titulo,
+      resumo: `Objetivo: ${s.objetivo} | Conflito: ${s.conflito} | Virada: ${s.virada}`,
+      descVisual,
+      enquadramento,
+      luz,
+      regra,
+      imgPrompt
+    };
+  });
+
+  indexEl.style.display = 'block';
+  indexEl.innerHTML = `<strong>Índice do Storyboard (${currentStoryboardFrames.length} quadros):</strong><div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">` +
+    currentStoryboardFrames.map(f => `<a href="#quadro-${f.num}" onclick="event.preventDefault();document.getElementById('quadro-${f.num}').scrollIntoView({behavior:'smooth'})" style="color:var(--accent);text-decoration:none;font-size:12.5px">Quadro ${f.num} — ${f.titulo}</a>`).join('') +
+    `</div>`;
+
+  cardsEl.innerHTML = '';
+  currentStoryboardFrames.forEach((f, idx) => {
+    const card = document.createElement('div');
+    card.id = `quadro-${f.num}`;
+    card.className = 'nl-card';
+    card.style.marginBottom = '0';
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <strong style="color:var(--accent)">Quadro ${f.num} — ${f.titulo}</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="copyFramePrompt(${idx})">Copiar prompt do quadro</button>
+          <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="generateScenePrompt(${idx})">✨ Gerar Prompt desta Cena</button>
+        </div>
+      </div>
+      <div style="font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:5px">
+        <div style="color:var(--text-tertiary)">${f.resumo}</div>
+        <div><strong>Descrição visual:</strong> ${f.descVisual}</div>
+        <div><strong>Enquadramento:</strong> ${f.enquadramento}</div>
+        <div><strong>Luz e cor:</strong> ${f.luz}</div>
+        <div><strong>Regra e quebra:</strong> ${f.regra}</div>
+        <div style="background:var(--bg-primary);padding:8px;border-radius:var(--radius-sm);font-family:var(--font-mono);font-size:11.5px;margin-top:4px"><strong>Prompt de imagem:</strong> ${f.imgPrompt}</div>
+      </div>`;
+    cardsEl.appendChild(card);
+  });
+
+  currentStoryboardMd = `# STORYBOARD (${currentStoryboardFrames.length} quadros)\n\n## Índice\n` +
+    currentStoryboardFrames.map(f => `- Quadro ${f.num} — ${f.titulo}`).join('\n') +
+    `\n\n## Quadros\n` +
+    currentStoryboardFrames.map(f => `### Quadro ${f.num} — ${f.titulo}\n- **Resumo:** ${f.resumo}\n- **Descrição visual:** ${f.descVisual}\n- **Enquadramento:** ${f.enquadramento}\n- **Luz e cor:** ${f.luz}\n- **Regra e quebra:** ${f.regra}\n- **Prompt de imagem:** \`${f.imgPrompt}\``).join('\n\n');
+}
+
+function copyFramePrompt(idx){
+  const f = currentStoryboardFrames[idx];
+  if(!f) return;
+  navigator.clipboard.writeText(f.imgPrompt).then(() => alert(`Prompt do Quadro ${f.num} copiado!`));
+}
+
+function copyStoryboard(){
+  if(!currentStoryboardMd){ alert('Gere o storyboard primeiro.'); return; }
+  navigator.clipboard.writeText(currentStoryboardMd).then(() => alert('Storyboard copiado para a área de transferência!'));
+}
+
+function downloadStoryboard(){
+  if(!currentStoryboardMd){ alert('Gere o storyboard primeiro.'); return; }
+  const blob = new Blob([currentStoryboardMd], {type:'text/markdown;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'storyboard_narrativa.md';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -1970,13 +2108,3 @@ loadBYOKPrefs();
 </script>
 </body>
 </html>
-member')) saveBYOKPrefs(); });
-});
-
-initProjects();
-renderCharacters();
-loadBYOKPrefs();
-</script>
-</body>
-</html>
-tml>
