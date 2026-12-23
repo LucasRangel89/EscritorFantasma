@@ -145,6 +145,7 @@ textarea{min-height:90px}
 
 <nav class="nl-tabs">
   <button class="nl-tab on" onclick="showPanel('guiado',this)">Estúdio Guiado (Passo a Passo)</button>
+  <button class="nl-tab" onclick="showPanel('roteiro',this)">📋 Roteiro</button>
   <button class="nl-tab" onclick="showPanel('editor',this)">Editor &amp; Parceiro</button>
   <button class="nl-tab" onclick="showPanel('criacao',this)">Criação Rápida</button>
   <button class="nl-tab" onclick="showPanel('diagnostico',this)">Diagnóstico de Cena</button>
@@ -395,6 +396,28 @@ textarea{min-height:90px}
         <div class="nl-nav-btns">
           <button type="button" class="nl-btn nl-btn-sec" onclick="goStep(3)">← Voltar</button>
           <button type="button" class="nl-btn" onclick="runPipeline()">✨ Gerar Prompt Agora</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAINEL ROTEIRO -->
+    <div id="panel-roteiro" class="nl-panel">
+      <div class="nl-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div>
+            <div class="nl-card-title">Roteiro Estruturado (Blueprint de Cenas)</div>
+            <div class="nl-card-sub" style="margin-bottom:0">Esqueleto navegável gerado a partir do seu núcleo, fichas de personagem e estrutura escolhida.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="nl-btn nl-btn-sm" onclick="buildRoteiro('guiado')">🔄 Atualizar do Estúdio</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="copyRoteiro()">Copiar Roteiro</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="downloadRoteiro()">Baixar .md</button>
+          </div>
+        </div>
+        <div id="roteiro-care" class="nl-info-box" style="display:none;margin-bottom:14px;border-left-color:var(--warning)"></div>
+        <div id="roteiro-index" class="nl-info-box" style="display:none;margin-bottom:16px"></div>
+        <div id="roteiro-scenes" style="display:flex;flex-direction:column;gap:12px">
+          <div style="color:var(--text-secondary);font-size:13px">Clique em <strong>📋 Gerar Roteiro</strong> no Estúdio Guiado ou na Criação Rápida (ou em <strong>Atualizar do Estúdio</strong> acima) para montar o esqueleto de cenas.</div>
         </div>
       </div>
     </div>
@@ -1740,6 +1763,182 @@ async function fetchAvailableModels(){
   }
 }
 
+let currentRoteiroScenes = [];
+let currentRoteiroMd = '';
+
+function openRoteiroFrom(source){
+  const tab = document.querySelector(".nl-tab[onclick*=\"'roteiro'\"]");
+  if(tab) showPanel('roteiro', tab);
+  buildRoteiro(source);
+}
+
+function buildRoteiro(source){
+  const isCriacao = source === 'criacao';
+  const framework = isCriacao ? (v('c-framework') || 'Três Atos') : (v('p-framework') || 'Três Atos');
+  const fw = FRAMEWORK_BEATS[framework] || FRAMEWORK_BEATS['Três Atos'];
+  const premissa = (isCriacao ? v('c-ideia') : v('p-premissa')) || 'Premissa não definida';
+  const genero = v('p-genero') || 'Ficção';
+  const formato = v('p-formato') || 'Romance';
+  const pub = v('p-publico').trim();
+  const perg = v('p-pergunta').trim() || 'Pergunta central a definir';
+  const mentira = v('p-mentira').trim() || 'Mentira interna do protagonista';
+  const verdade = v('p-verdade').trim() || 'Verdade que a história testa';
+  const desejo = v('p-desejo').trim() || 'Desejo externo';
+  const necessidade = v('p-necessidade').trim() || 'Necessidade interna';
+  const ctx = v('p-contexto').trim();
+  const chars = (projects[activeProjectId] && projects[activeProjectId].characters) || [];
+
+  const careEl = document.getElementById('roteiro-care');
+  if(careEl){
+    const care = FRAMEWORK_CARE[framework] || '';
+    careEl.style.display = care ? 'block' : 'none';
+    careEl.innerHTML = care ? `<strong>⚠️ Cuidado (${framework}):</strong> ${care}` : '';
+  }
+
+  let rawBeats = [];
+  if(framework === 'MICE Quotient'){
+    rawBeats = [
+      { titulo: 'Abertura: Fio de Lugar & Evento', funcao: 'Abertura de fios (Lugar + Evento)', mice: 'Abre Lugar e Evento', mentiraPos: 'Mentira interna reforçada' },
+      { titulo: 'Abertura: Fio de Pergunta & Personagem', funcao: 'Abertura de fios (Pergunta + Personagem)', mice: 'Abre Pergunta e Personagem', mentiraPos: 'Mentira interna começa a ser testada' },
+      { titulo: 'Complicação e Pressão', funcao: 'Desenvolvimento', mice: 'Mantém os 4 fios em tensão', mentiraPos: 'Mentira interna racha sob pressão' },
+      { titulo: 'Fechamento: Personagem (Virada Interna)', funcao: 'Virada / Fechamento (ordem inversa)', mice: 'Fecha Personagem (mudança interna)', mentiraPos: 'Mentira interna quebra; verdade vence' },
+      { titulo: 'Fechamento: Pergunta', funcao: 'Revelação / Fechamento (ordem inversa)', mice: 'Fecha Pergunta (resposta em ação)', mentiraPos: 'Necessidade supera o desejo' },
+      { titulo: 'Fechamento: Evento & Lugar', funcao: 'Conclusão / Fechamento (ordem inversa)', mice: 'Fecha Evento e Lugar (novo normal)', mentiraPos: 'Eco temático final' }
+    ];
+  } else {
+    const total = fw.beats.length;
+    rawBeats = fw.beats.map((b, i) => {
+      const parts = b.split(':');
+      const titulo = parts[0].trim();
+      const desc = parts.slice(1).join(':').trim() || b;
+      const ratio = i / Math.max(1, total - 1);
+      let funcao = 'Desenvolvimento';
+      let mentiraPos = 'Mentira interna em tensão';
+      if(i === 0){ funcao = 'Abertura / Status Quo'; mentiraPos = `Reforça a mentira ("${mentira}")`; }
+      else if(ratio < 0.35){ funcao = 'Incidente / Entrada'; mentiraPos = `Testa a mentira contra "${desejo}"`; }
+      else if(ratio < 0.65){ funcao = 'Complicação / Ponto Médio'; mentiraPos = `A mentira ("${mentira}") começa a rachar`; }
+      else if(ratio < 0.85){ funcao = 'Crise / Virada'; mentiraPos = `A mentira quebra diante de "${verdade}"`; }
+      else if(i === total - 1){ funcao = 'Fechamento / Resolução'; mentiraPos = `Desfecho: "${necessidade}" vence "${desejo}"`; }
+      else { funcao = 'Clímax'; mentiraPos = `Escolha final entre "${desejo}" e "${necessidade}"`; }
+      return { titulo, funcao, desc, mentiraPos };
+    });
+  }
+
+  const charSummary = chars.length
+    ? chars.map(c => `${c.nome} (Desejo: ${c.desejo || '—'} | Medo: ${c.medo || '—'} | Voz: ${c.voz || '—'})`).join(' ; ')
+    : 'Protagonista (sem fichas extras cadastradas)';
+
+  currentRoteiroScenes = rawBeats.map((b, idx) => {
+    const num = idx + 1;
+    const isLast = idx === rawBeats.length - 1;
+    const prevPlant = idx > 0 ? `Paga o que foi plantado na Cena ${idx}` : 'Primeiro plantio da história';
+    const nextPlant = !isLast ? `Planta gancho para a Cena ${num + 1} e para o clímax` : 'Colhe os plantios finais (sem fios soltos)';
+    const virada = b.mentiraPos || 'Mudança de valor ou situação ao fim da cena';
+    return {
+      num,
+      titulo: b.titulo,
+      funcao: b.funcao,
+      objetivo: b.desc ? `${b.desc} — avançar "${perg}"` : `Avançar "${perg}" (${b.mice || b.funcao})`,
+      conflito: `Desejo ("${desejo}") vs. obstáculos ligados ao medo/ferida${chars.length ? ' (' + chars[0].nome + ': ' + (chars[0].medo || 'ferida') + ')' : ''}.`,
+      virada,
+      plantarPagar: `${prevPlant}. ${nextPlant}.`,
+      personagens: charSummary,
+      mice: b.mice || ''
+    };
+  });
+
+  const indexEl = document.getElementById('roteiro-index');
+  indexEl.style.display = 'block';
+  indexEl.innerHTML = `<strong>Índice Navegável (${fw.nome} · ${currentRoteiroScenes.length} cenas):</strong><div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">` +
+    currentRoteiroScenes.map(s => `<a href="#cena-${s.num}" onclick="event.preventDefault();document.getElementById('cena-${s.num}').scrollIntoView({behavior:'smooth'})" style="color:var(--accent);text-decoration:none;font-size:12.5px">Cena ${s.num} — ${s.titulo} <span style="color:var(--text-tertiary)">(${s.funcao})</span></a>`).join('') +
+    `</div>`;
+
+  const scenesEl = document.getElementById('roteiro-scenes');
+  scenesEl.innerHTML = '';
+  currentRoteiroScenes.forEach((s, idx) => {
+    const card = document.createElement('div');
+    card.id = `cena-${s.num}`;
+    card.className = 'nl-card';
+    card.style.marginBottom = '0';
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <div>
+          <strong style="color:var(--accent)">Cena ${s.num} — ${s.titulo}</strong>
+          <span style="font-size:11.5px;color:var(--text-tertiary);margin-left:6px">[${s.funcao}]</span>
+        </div>
+        <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="generateScenePrompt(${idx})">✨ Gerar Prompt desta Cena</button>
+      </div>
+      <div style="font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:4px">
+        <div><strong>Objetivo:</strong> ${s.objetivo}</div>
+        <div><strong>Conflito:</strong> ${s.conflito}</div>
+        <div><strong>Virada:</strong> ${s.virada || '<span style="color:var(--warning)">⚠️ Cena sem virada definida</span>'}</div>
+        <div><strong>Plantar / Pagar:</strong> ${s.plantarPagar}</div>
+        <div><strong>Personagens:</strong> ${s.personagens}</div>
+      </div>`;
+    scenesEl.appendChild(card);
+  });
+
+  currentRoteiroMd = `# ROTEIRO ESTRUTURADO (${fw.nome})
+- **Gênero / Formato:** ${genero} · ${formato}${pub ? ' · Público: ' + pub : ''}
+- **Premissa:** ${premissa}
+- **Pergunta Central:** ${perg}
+- **Núcleo:** Mentira ("${mentira}") × Verdade ("${verdade}") | Desejo ("${desejo}") × Necessidade ("${necessidade}")
+${ctx ? `- **Contexto Acumulado:** ${ctx}\n` : ''}
+## Índice
+${currentRoteiroScenes.map(s => `- Cena ${s.num} — ${s.titulo} (${s.funcao})`).join('\n')}
+
+## Cenas
+${currentRoteiroScenes.map(s => `### Cena ${s.num} — ${s.titulo} [${s.funcao}]
+- **Objetivo:** ${s.objetivo}
+- **Conflito:** ${s.conflito}
+- **Virada:** ${s.virada}
+- **Plantar / Pagar:** ${s.plantarPagar}
+- **Personagens:** ${s.personagens}`).join('\n\n')}`;
+}
+
+function generateScenePrompt(idx){
+  const s = currentRoteiroScenes[idx];
+  if(!s) return;
+  const genero = v('p-genero') || 'Ficção';
+  const premissa = v('p-premissa') || 'Não definida';
+  const framework = v('p-framework') || 'Três Atos';
+  const ctx = v('p-contexto').trim();
+
+  setOutput(`Você é um **romancista e diretor de cena**. Escreva a **Cena ${s.num} — ${s.titulo}** completa.
+
+**CONTEXTO DA HISTÓRIA:**
+- **Gênero:** ${genero} | **Estrutura:** ${framework}
+- **Premissa:** ${premissa}
+${buildNucleoBlock()}${getInfantilRule()}${buildCharactersBlock('PERSONAGENS')}${ctx ? `\n**CONTEXTO ACUMULADO:**\n${ctx}\n` : ''}
+**BLUEPRINT DESTA CENA:**
+- **Função:** ${s.funcao}
+- **Objetivo:** ${s.objetivo}
+- **Conflito:** ${s.conflito}
+- **Virada obrigatória ao final:** ${s.virada}
+- **Plantar / Pagar:** ${s.plantarPagar}
+
+**REGRAS:**
+- Mostre o mundo em ação (zero *info dump*).
+- Diálogos com subtexto (o que não é dito carrega o peso).
+- Termine a cena entregando a virada acima.`);
+}
+
+function copyRoteiro(){
+  if(!currentRoteiroMd){ alert('Gere o roteiro primeiro.'); return; }
+  navigator.clipboard.writeText(currentRoteiroMd).then(() => alert('Roteiro copiado para a área de transferência!'));
+}
+
+function downloadRoteiro(){
+  if(!currentRoteiroMd){ alert('Gere o roteiro primeiro.'); return; }
+  const blob = new Blob([currentRoteiroMd], {type:'text/markdown;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'roteiro_narrativa.md';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function saveBYOKPrefs(){
   const rem = chk('byok-remember');
   if(!rem){ localStorage.removeItem('narrativa_lab_byok'); return; }
@@ -1771,3 +1970,13 @@ loadBYOKPrefs();
 </script>
 </body>
 </html>
+member')) saveBYOKPrefs(); });
+});
+
+initProjects();
+renderCharacters();
+loadBYOKPrefs();
+</script>
+</body>
+</html>
+tml>
