@@ -409,7 +409,10 @@ textarea{min-height:90px}
             <div class="nl-card-title">Roteiro Estruturado (Blueprint de Cenas)</div>
             <div class="nl-card-sub" style="margin-bottom:0">Esqueleto navegável gerado a partir do seu núcleo, fichas de personagem e estrutura escolhida.</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:4px">Cenas:
+              <input type="number" id="roteiro-num-cenas" min="1" max="50" value="9" style="width:62px;padding:4px 6px;font-size:12px">
+            </label>
             <button type="button" class="nl-btn nl-btn-sm" onclick="buildRoteiro('guiado')">🔄 Atualizar do Estúdio</button>
             <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="openStoryboardFrom('roteiro')">🎬 Gerar Storyboard do Roteiro</button>
             <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="copyRoteiro()">Copiar Roteiro</button>
@@ -1847,6 +1850,24 @@ function buildRoteiro(source){
     });
   }
 
+  const targetCount = parseInt(v('roteiro-num-cenas'), 10);
+  if(targetCount && targetCount > 0 && targetCount !== rawBeats.length){
+    if(targetCount > rawBeats.length){
+      const extra = targetCount - rawBeats.length;
+      const insertAt = Math.max(1, rawBeats.length - 1);
+      for(let e = 0; e < extra; e++){
+        rawBeats.splice(insertAt, 0, {
+          titulo: `Desenvolvimento Intermediário ${e + 1}`,
+          funcao: 'Escalada / Complicação',
+          desc: `Aprofunda o conflito em torno de "${perg}"`,
+          mentiraPos: `Pressão crescente sobre "${mentira}"`
+        });
+      }
+    } else {
+      rawBeats = rawBeats.slice(0, targetCount);
+    }
+  }
+
   const charSummary = chars.length
     ? chars.map(c => `${c.nome} (Desejo: ${c.desejo || '—'} | Medo: ${c.medo || '—'} | Voz: ${c.voz || '—'})`).join(' ; ')
     : 'Protagonista (sem fichas extras cadastradas)';
@@ -1871,58 +1892,7 @@ function buildRoteiro(source){
     };
   });
 
-  if(projects[activeProjectId]){
-    projects[activeProjectId].roteiro = { scenes: currentRoteiroScenes, md: currentRoteiroMd, frameworkName: fw.nome };
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
-  }
-
-  const indexEl = document.getElementById('roteiro-index');
-  indexEl.style.display = 'block';
-  indexEl.innerHTML = `<strong>Índice Navegável (${fw.nome} · ${currentRoteiroScenes.length} cenas):</strong><div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">` +
-    currentRoteiroScenes.map(s => `<a href="#cena-${s.num}" onclick="event.preventDefault();document.getElementById('cena-${s.num}').scrollIntoView({behavior:'smooth'})" style="color:var(--accent);text-decoration:none;font-size:12.5px">Cena ${s.num} — ${s.titulo} <span style="color:var(--text-tertiary)">(${s.funcao})</span></a>`).join('') +
-    `</div>`;
-
-  const scenesEl = document.getElementById('roteiro-scenes');
-  scenesEl.innerHTML = '';
-  currentRoteiroScenes.forEach((s, idx) => {
-    const card = document.createElement('div');
-    card.id = `cena-${s.num}`;
-    card.className = 'nl-card';
-    card.style.marginBottom = '0';
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-        <div>
-          <strong style="color:var(--accent)">Cena ${s.num} — ${s.titulo}</strong>
-          <span style="font-size:11.5px;color:var(--text-tertiary);margin-left:6px">[${s.funcao}]</span>
-        </div>
-        <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="generateScenePrompt(${idx})">✨ Gerar Prompt desta Cena</button>
-      </div>
-      <div style="font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:4px">
-        <div><strong>Objetivo:</strong> ${s.objetivo}</div>
-        <div><strong>Conflito:</strong> ${s.conflito}</div>
-        <div><strong>Virada:</strong> ${s.virada || '<span style="color:var(--warning)">⚠️ Cena sem virada definida</span>'}</div>
-        <div><strong>Plantar / Pagar:</strong> ${s.plantarPagar}</div>
-        <div><strong>Personagens:</strong> ${s.personagens}</div>
-      </div>`;
-    scenesEl.appendChild(card);
-  });
-
-  currentRoteiroMd = `# ROTEIRO ESTRUTURADO (${fw.nome})
-- **Gênero / Formato:** ${genero} · ${formato}${pub ? ' · Público: ' + pub : ''}
-- **Premissa:** ${premissa}
-- **Pergunta Central:** ${perg}
-- **Núcleo:** Mentira ("${mentira}") × Verdade ("${verdade}") | Desejo ("${desejo}") × Necessidade ("${necessidade}")
-${ctx ? `- **Contexto Acumulado:** ${ctx}\n` : ''}
-## Índice
-${currentRoteiroScenes.map(s => `- Cena ${s.num} — ${s.titulo} (${s.funcao})`).join('\n')}
-
-## Cenas
-${currentRoteiroScenes.map(s => `### Cena ${s.num} — ${s.titulo} [${s.funcao}]
-- **Objetivo:** ${s.objetivo}
-- **Conflito:** ${s.conflito}
-- **Virada:** ${s.virada}
-- **Plantar / Pagar:** ${s.plantarPagar}
-- **Personagens:** ${s.personagens}`).join('\n\n')}`;
+  renderRoteiroUI(fw.nome);
 }
 
 function generateScenePrompt(idx){
@@ -2059,6 +2029,11 @@ function buildStoryboard(){
     currentStoryboardFrames.map(f => `- Quadro ${f.num} — ${f.titulo}`).join('\n') +
     `\n\n## Quadros\n` +
     currentStoryboardFrames.map(f => `### Quadro ${f.num} — ${f.titulo}\n- **Resumo:** ${f.resumo}\n- **Descrição visual:** ${f.descVisual}\n- **Enquadramento:** ${f.enquadramento}\n- **Luz e cor:** ${f.luz}\n- **Regra e quebra:** ${f.regra}\n- **Prompt de imagem:** \`${f.imgPrompt}\``).join('\n\n');
+
+  if(projects[activeProjectId]){
+    projects[activeProjectId].storyboard = { frames: currentStoryboardFrames, md: currentStoryboardMd };
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  }
 }
 
 function copyFramePrompt(idx){
@@ -2149,10 +2124,134 @@ function renderSavedRoteiro(){
   }
 }
 
+function renderRoteiroUI(fwName){
+  const indexEl = document.getElementById('roteiro-index');
+  if(indexEl){
+    indexEl.style.display = 'block';
+    indexEl.innerHTML = `<strong>Índice Navegável (${fwName} · ${currentRoteiroScenes.length} cenas):</strong><div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">` +
+      currentRoteiroScenes.map(s => `<a href="#cena-${s.num}" onclick="event.preventDefault();document.getElementById('cena-${s.num}').scrollIntoView({behavior:'smooth'})" style="color:var(--accent);text-decoration:none;font-size:12.5px">Cena ${s.num} — ${s.titulo} <span style="color:var(--text-tertiary)">(${s.funcao})</span></a>`).join('') +
+      `</div>`;
+  }
+  const scenesEl = document.getElementById('roteiro-scenes');
+  if(scenesEl){
+    scenesEl.innerHTML = '';
+    currentRoteiroScenes.forEach((s, idx) => {
+      const card = document.createElement('div');
+      card.id = `cena-${s.num}`;
+      card.className = 'nl-card';
+      card.style.marginBottom = '0';
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <div>
+            <strong style="color:var(--accent)">Cena ${s.num} — ${s.titulo}</strong>
+            <span style="font-size:11.5px;color:var(--text-tertiary);margin-left:6px">[${s.funcao}]</span>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="moveRoteiroScene(${idx},-1)" title="Mover para cima">↑</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="moveRoteiroScene(${idx},1)" title="Mover para baixo">↓</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="removeRoteiroScene(${idx})" title="Remover cena">✕</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="generateScenePrompt(${idx})">✨ Gerar Prompt desta Cena</button>
+          </div>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:4px">
+          <div><strong>Objetivo:</strong> ${s.objetivo}</div>
+          <div><strong>Conflito:</strong> ${s.conflito}</div>
+          <div><strong>Virada:</strong> ${s.virada || '<span style="color:var(--warning)">⚠️ Cena sem virada definida</span>'}</div>
+          <div><strong>Plantar / Pagar:</strong> ${s.plantarPagar}</div>
+          <div><strong>Personagens:</strong> ${s.personagens}</div>
+        </div>`;
+      scenesEl.appendChild(card);
+    });
+  }
+  currentRoteiroMd = `# ROTEIRO ESTRUTURADO (${fwName} · ${currentRoteiroScenes.length} cenas)\n\n## Índice\n` +
+    currentRoteiroScenes.map(s => `- Cena ${s.num} — ${s.titulo} (${s.funcao})`).join('\n') +
+    `\n\n## Cenas\n` +
+    currentRoteiroScenes.map(s => `### Cena ${s.num} — ${s.titulo} [${s.funcao}]\n- **Objetivo:** ${s.objetivo}\n- **Conflito:** ${s.conflito}\n- **Virada:** ${s.virada}\n- **Plantar / Pagar:** ${s.plantarPagar}\n- **Personagens:** ${s.personagens}`).join('\n\n');
+  if(projects[activeProjectId]){
+    projects[activeProjectId].roteiro = { scenes: currentRoteiroScenes, md: currentRoteiroMd, frameworkName: fwName };
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  }
+}
+
+function moveRoteiroScene(idx, dir){
+  const target = idx + dir;
+  if(target < 0 || target >= currentRoteiroScenes.length) return;
+  const tmp = currentRoteiroScenes[idx];
+  currentRoteiroScenes[idx] = currentRoteiroScenes[target];
+  currentRoteiroScenes[target] = tmp;
+  currentRoteiroScenes.forEach((s, i) => { s.num = i + 1; });
+  renderRoteiroUI((projects[activeProjectId]?.roteiro?.frameworkName) || 'Roteiro');
+}
+
+function removeRoteiroScene(idx){
+  if(currentRoteiroScenes.length <= 1){ alert('O roteiro precisa ter pelo menos 1 cena.'); return; }
+  currentRoteiroScenes.splice(idx, 1);
+  currentRoteiroScenes.forEach((s, i) => { s.num = i + 1; });
+  renderRoteiroUI((projects[activeProjectId]?.roteiro?.frameworkName) || 'Roteiro');
+}
+
+function addRoteiroScene(){
+  const num = currentRoteiroScenes.length + 1;
+  currentRoteiroScenes.push({
+    num,
+    titulo: `Nova Cena ${num}`,
+    funcao: 'Desenvolvimento / Transição',
+    objetivo: `Avançar "${v('p-pergunta').trim() || 'conflito central'}"`,
+    conflito: `Desejo ("${v('p-desejo').trim() || 'desejo'}") vs. obstáculo`,
+    virada: 'Mudança de situação ao final da cena',
+    plantarPagar: 'Conecta cena anterior à próxima',
+    personagens: buildCharactersBlock('PERSONAGENS') ? 'Ver fichas do projeto' : 'Protagonista',
+    mice: ''
+  });
+  renderRoteiroUI((projects[activeProjectId]?.roteiro?.frameworkName) || 'Roteiro');
+}
+
+function renderSavedStoryboard(){
+  const saved = projects[activeProjectId] && projects[activeProjectId].storyboard;
+  if(!saved || !saved.frames || !saved.frames.length) return;
+  currentStoryboardFrames = saved.frames;
+  currentStoryboardMd = saved.md || '';
+  const indexEl = document.getElementById('storyboard-index');
+  const cardsEl = document.getElementById('storyboard-cards');
+  if(indexEl){
+    indexEl.style.display = 'block';
+    indexEl.innerHTML = `<strong>Índice do Storyboard (${currentStoryboardFrames.length} quadros):</strong><div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">` +
+      currentStoryboardFrames.map(f => `<a href="#quadro-${f.num}" onclick="event.preventDefault();document.getElementById('quadro-${f.num}').scrollIntoView({behavior:'smooth'})" style="color:var(--accent);text-decoration:none;font-size:12.5px">Quadro ${f.num} — ${f.titulo}</a>`).join('') +
+      `</div>`;
+  }
+  if(cardsEl){
+    cardsEl.innerHTML = '';
+    currentStoryboardFrames.forEach((f, idx) => {
+      const card = document.createElement('div');
+      card.id = `quadro-${f.num}`;
+      card.className = 'nl-card';
+      card.style.marginBottom = '0';
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <strong style="color:var(--accent)">Quadro ${f.num} — ${f.titulo}</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="copyFramePrompt(${idx})">Copiar prompt do quadro</button>
+            <button type="button" class="nl-btn nl-btn-sec nl-btn-sm" onclick="generateScenePrompt(${idx})">✨ Gerar Prompt desta Cena</button>
+          </div>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:5px">
+          <div style="color:var(--text-tertiary)">${f.resumo}</div>
+          <div><strong>Descrição visual:</strong> ${f.descVisual}</div>
+          <div><strong>Enquadramento:</strong> ${f.enquadramento}</div>
+          <div><strong>Luz e cor:</strong> ${f.luz}</div>
+          <div><strong>Regra e quebra:</strong> ${f.regra}</div>
+          <div style="background:var(--bg-primary);padding:8px;border-radius:var(--radius-sm);font-family:var(--font-mono);font-size:11.5px;margin-top:4px"><strong>Prompt de imagem:</strong> ${f.imgPrompt}</div>
+        </div>`;
+      cardsEl.appendChild(card);
+    });
+  }
+}
+
 initProjects();
 renderCharacters();
 loadBYOKPrefs();
 renderSavedRoteiro();
+renderSavedStoryboard();
 </script>
 </body>
 </html>
